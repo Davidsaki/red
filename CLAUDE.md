@@ -483,6 +483,7 @@ Living log of project-specific gotchas and decisions. Read the relevant subsecti
 - Zod `.default()` breaks type inference with react-hook-form's `zodResolver`. Use `.optional()` instead when the field already has a default set elsewhere (defaultValues, hidden input, DB default).
 - Zod v4: read errors as `validation.error.issues[0].message`, not `.errors` (that was v3).
 - `useSearchParams()` must be wrapped in `<Suspense>` or the production build fails with a prerender error.
+- Never pass `session={null}` to NextAuth's `SessionProvider` (root `layout.tsx`). v4 treats an explicit `null` as "known signed out" and skips the initial session fetch, so `useSession()` reports `unauthenticated` for logged-in users until a tab refocus (Header showed "Iniciar Sesión" next to owner-only buttons — Dec 2026). Omit the prop, or pass a real session from `getServerSession`.
 
 ### Next.js 16
 - `middleware.ts` was renamed to `src/proxy.ts` — route protection lives there.

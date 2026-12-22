@@ -138,8 +138,7 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
 
   return (
     <>
-      {/* Apply - all authenticated users, open project, not yet applied */}
-      {isAuthenticated && project.status === 'open' && !hasApplied && (
+      {isAuthenticated && !isOwner && project.status === 'open' && !hasApplied && (
         <div className="pt-5 border-t border-gray-100">
           <button
             type="button"

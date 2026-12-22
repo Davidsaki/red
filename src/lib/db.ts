@@ -15,6 +15,17 @@ const pool = new Pool({
   ssl: {
     rejectUnauthorized: false, // Required for Prisma Postgres
   },
+  // Close idle clients before the server or a network blip silently kills them,
+  // so a stale socket isn't handed to the next query (read ECONNRESET).
+  idleTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 10_000,
+  keepAlive: true,
+});
+
+// Without a listener, an error on an idle client is an unhandled 'error' event
+// and crashes the Node process.
+pool.on('error', (error) => {
+  console.error('Unexpected error on idle Postgres client:', error);
 });
 
 // Helper to execute SQL queries with template literals

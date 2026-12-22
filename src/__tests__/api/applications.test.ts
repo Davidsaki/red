@@ -74,13 +74,11 @@ describe('POST /api/applications', () => {
     expect(data.success).toBe(true);
   });
 
-  it('allows applying to own project', async () => {
+  it('rejects applying to own project', async () => {
     mockGetServerSession.mockResolvedValue({ user: { email: 'owner@example.com' } });
     mockSql
       .mockResolvedValueOnce({ rows: [{ id: 1 }] }) // user IS the owner (id: 1)
-      .mockResolvedValueOnce({ rows: [{ id: 1, employer_id: 1, status: 'open' }] }) // project owned by user 1
-      .mockResolvedValueOnce({ rows: [] }) // no existing application
-      .mockResolvedValueOnce({ rows: [{ id: 1 }] }); // insert
+      .mockResolvedValueOnce({ rows: [{ id: 1, employer_id: 1, status: 'open' }] }); // project owned by user 1
 
     const request = createRequest('http://localhost:3000/api/applications', {
       method: 'POST',
@@ -89,8 +87,9 @@ describe('POST /api/applications', () => {
     const response = await POST(request);
     const data = await response.json();
 
-    expect(response.status).toBe(200);
-    expect(data.success).toBe(true);
+    expect(response.status).toBe(403);
+    expect(data.success).toBe(false);
+    expect(mockSql).toHaveBeenCalledTimes(2);
   });
 
   it('returns 401 without session', async () => {

@@ -64,7 +64,7 @@ export async function POST(
       }
 
       const appResult = await client.query(
-        `SELECT a.status, u.email AS freelancer_email
+        `SELECT a.status, a.freelancer_id, u.email AS freelancer_email
          FROM applications a JOIN users u ON u.id = a.freelancer_id
          WHERE a.id = $1 AND a.project_id = $2 FOR UPDATE OF a`,
         [appId, project.id]
@@ -72,6 +72,13 @@ export async function POST(
       if (appResult.rows.length === 0) {
         await client.query('ROLLBACK');
         return NextResponse.json({ success: false, error: 'Aplicación no encontrada' }, { status: 404 });
+      }
+      if (appResult.rows[0].freelancer_id === userId) {
+        await client.query('ROLLBACK');
+        return NextResponse.json(
+          { success: false, error: 'No puedes seleccionarte a ti mismo en tu propio proyecto' },
+          { status: 403 }
+        );
       }
       if (appResult.rows[0].status !== 'pending') {
         await client.query('ROLLBACK');

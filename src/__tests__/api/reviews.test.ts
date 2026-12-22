@@ -75,6 +75,12 @@ describe('POST /api/applications/[id]/review', () => {
     expect(mockSql).toHaveBeenCalledTimes(2);
   });
 
+  it('returns 403 when the owner tries to review themselves', async () => {
+    setup({ ...finishedApp, freelancer_id: 1 });
+    expect((await POST(req({ rating: 5 }), params)).status).toBe(403);
+    expect(mockSql).toHaveBeenCalledTimes(2);
+  });
+
   it('returns 409 when the application is not finished', async () => {
     setup({ ...finishedApp, status: 'accepted' });
     expect((await POST(req({ rating: 4 }), params)).status).toBe(409);
@@ -124,6 +130,7 @@ describe('getContractorRatings', () => {
 
     expect(mockPoolQuery).toHaveBeenCalledTimes(1);
     expect(mockPoolQuery.mock.calls[0][1]).toEqual([[5, 6, 7]]);
+    expect(String(mockPoolQuery.mock.calls[0][0])).toContain('reviewer_id <> reviewee_id');
     expect(map.get(5)).toEqual({ average: 4.5, count: 2 });
     expect(map.get(6)).toEqual({ average: 3, count: 1 });
     expect(map.has(7)).toBe(false);

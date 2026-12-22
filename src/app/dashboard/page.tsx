@@ -57,7 +57,8 @@ export default async function DashboardPage() {
         JOIN projects p ON p.id = a.project_id
         JOIN users u ON u.id = a.freelancer_id
         LEFT JOIN reviews r ON r.application_id = a.id
-        WHERE p.employer_id = ${userId} AND a.status = 'finished' AND r.id IS NULL
+        WHERE p.employer_id = ${userId} AND a.freelancer_id <> ${userId}
+          AND a.status = 'finished' AND r.id IS NULL
         ORDER BY a.finished_at DESC
       `,
     ]);

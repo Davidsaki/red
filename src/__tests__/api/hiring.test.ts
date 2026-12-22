@@ -101,6 +101,18 @@ describe('POST /api/applications/[id]/select', () => {
     expect(mockEmail).not.toHaveBeenCalled();
   });
 
+  it('returns 403 when the owner tries to select their own application', async () => {
+    asOwner();
+    selectFlow(openProject, { ...pendingApp, freelancer_id: 1 });
+
+    const res = await select(req(), params);
+
+    expect(res.status).toBe(403);
+    expect(statements()).toContain('ROLLBACK');
+    expect(statements()).not.toContain('COMMIT');
+    expect(mockEmail).not.toHaveBeenCalled();
+  });
+
   it('returns 409 when the application is not pending', async () => {
     asOwner();
     selectFlow(openProject, { ...pendingApp, status: 'finished' });

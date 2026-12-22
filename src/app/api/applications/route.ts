@@ -49,6 +49,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 400 }
       );
     }
+    if (projectResult.rows[0].employer_id === userId) {
+      return NextResponse.json(
+        { success: false, error: 'No puedes aplicar a tu propio proyecto' },
+        { status: 403 }
+      );
+    }
     // Check for duplicate application
     const existingApp = await sql`
       SELECT id FROM applications WHERE project_id = ${project_id} AND freelancer_id = ${userId}

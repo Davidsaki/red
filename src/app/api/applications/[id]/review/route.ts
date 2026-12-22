@@ -42,6 +42,12 @@ export async function POST(
         { status: 403 }
       );
     }
+    if (application.freelancer_id === userId) {
+      return NextResponse.json(
+        { success: false, error: 'No puedes calificarte a ti mismo' },
+        { status: 403 }
+      );
+    }
     if (application.status !== 'finished') {
       return NextResponse.json(
         { success: false, error: 'Solo puedes calificar contrataciones finalizadas' },

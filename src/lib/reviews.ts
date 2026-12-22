@@ -27,7 +27,7 @@ export async function getContractorRatings(userIds: number[]): Promise<Map<numbe
   const result = await pool.query(
     `SELECT reviewee_id, AVG(rating)::float AS average, COUNT(*)::int AS count
      FROM reviews
-     WHERE reviewee_id = ANY($1)
+     WHERE reviewee_id = ANY($1) AND reviewer_id <> reviewee_id
      GROUP BY reviewee_id`,
     [userIds]
   );
