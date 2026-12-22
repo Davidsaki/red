@@ -8,13 +8,13 @@ Archivo de notas vivas. Se actualiza en cada sesión de trabajo.
 ## Camino al lanzamiento del MVP (prioridades acordadas — nov 2026)
 
 ### 1. Bloqueantes — antes de abrir a usuarios reales
-- [ ] **Bloquear aplicar al proyecto propio** y borrar/excluir las
+- [x] **Bloquear aplicar al proyecto propio** y borrar/excluir las
       autocalificaciones hechas durante las pruebas (ver Historia de selección).
 - [ ] **Rotar la credencial de producción filtrada** (`red-db`). No es
       autoservicio: ni Vercel ni la consola de Prisma permiten rotar la
       connection string por defecto. Requiere contactar soporte de
       Prisma/Vercel (o recrear la base, con pérdida de datos).
-- [ ] **Robustez del pool de conexiones** (`src/lib/db.ts`): manejador
+- [x] **Robustez del pool de conexiones** (`src/lib/db.ts`): manejador
       `pool.on('error')`, `idleTimeoutMillis` y `keepAlive`. Hoy un corte de
       red deja conexiones muertas y un error en una conexión inactiva puede
       tumbar el servidor.
