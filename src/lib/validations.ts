@@ -11,12 +11,16 @@ export const WORK_MODE_LABELS: Record<WorkMode, string> = {
   onsite: 'Presencial',
 };
 
+/** Tope de dinero aceptado (cabe en decimal(14,2)). */
+export const MAX_MONEY = 50_000_000_000;
+
 // Project creation schema
 export const projectSchema = z.object({
   title: z.string().min(5, 'El título debe tener al menos 5 caracteres').max(255, 'El título es demasiado largo'),
   description: z.string().min(20, 'La descripción debe tener al menos 20 caracteres').max(5000, 'La descripción es demasiado larga'),
   category: z.string().min(1, 'La categoría es requerida'),
-  budget: z.number().positive('El presupuesto debe ser un número positivo').max(50000000000, 'El presupuesto es demasiado alto'),
+  // null/ausente = "Por cotizar"
+  budget: z.number().positive('El presupuesto debe ser un número positivo').max(MAX_MONEY, 'El presupuesto es demasiado alto').nullable().optional(),
   budget_currency: z.enum(['COP', 'USD']).optional(),
   skills_required: z.array(z.string()).min(1, 'Se requiere al menos una habilidad').max(10, 'Máximo 10 habilidades permitidas'),
   work_mode: z.enum(WORK_MODES, { error: 'Selecciona la modalidad de trabajo' }),
@@ -74,7 +78,7 @@ export type ProjectFormData = z.infer<typeof projectSchema>;
 export const applicationSchema = z.object({
   project_id: z.number().positive(),
   proposal: z.string().min(20, 'La propuesta debe tener al menos 20 caracteres').max(5000, 'La propuesta es demasiado larga'),
-  bid: z.number().positive('La oferta debe ser un número positivo').optional(),
+  bid: z.number().positive('La oferta debe ser un número positivo').max(MAX_MONEY, 'La cotización es demasiado alta').nullable().optional(),
 });
 
 export type ApplicationFormData = z.infer<typeof applicationSchema>;

@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 const updateSchema = z.object({
   proposal: z.string().min(20, 'La propuesta debe tener al menos 20 caracteres').max(5000, 'La propuesta es demasiado larga'),
-  bid: z.number().positive('La oferta debe ser un número positivo').optional(),
+  bid: z.number().positive('La oferta debe ser un número positivo').max(50_000_000_000, 'La cotización es demasiado alta').nullable().optional(),
 });
 
 // Get a single application

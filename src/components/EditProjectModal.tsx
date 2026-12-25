@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from './Modal';
 import WorkModeFields from './WorkModeFields';
+import BudgetFields, { type BudgetMode } from './BudgetFields';
+import { parseBudget } from '@/lib/budget';
 import { toLocationValue, type LocationValue } from './MunicipalityCombobox';
 import { projectSchema, WORK_MODES, type WorkMode } from '@/lib/validations';
 
@@ -22,7 +24,7 @@ interface EditProjectModalProps {
     title: string;
     description: string;
     category: string;
-    budget: string;
+    budget: string | null;
     budget_currency: string;
     skills_required: string[];
     work_mode?: string | null;
@@ -53,8 +55,11 @@ export default function EditProjectModal({ isOpen, onClose, project }: EditProje
   const [title, setTitle] = useState(project.title);
   const [description, setDescription] = useState(project.description);
   const [category, setCategory] = useState(project.category);
-  const [budgetDisplay, setBudgetDisplay] = useState(formatCOPInput(parseFloat(project.budget)));
-  const [budgetValue, setBudgetValue] = useState(parseFloat(project.budget));
+  const initialBudget = parseBudget(project.budget);
+  const [budgetMode, setBudgetMode] = useState<BudgetMode>(initialBudget === null ? 'quote' : 'estimate');
+  const [budgetDisplay, setBudgetDisplay] = useState(initialBudget === null ? '' : formatCOPInput(initialBudget));
+  const [budgetValue, setBudgetValue] = useState<number | null>(initialBudget);
+  const [budgetError, setBudgetError] = useState<string | undefined>(undefined);
   const [selectedSkills, setSelectedSkills] = useState<string[]>(project.skills_required || []);
   const [customSkill, setCustomSkill] = useState('');
   const [workMode, setWorkMode] = useState<WorkMode>(toWorkMode(project.work_mode));
@@ -78,8 +83,11 @@ export default function EditProjectModal({ isOpen, onClose, project }: EditProje
       setTitle(project.title);
       setDescription(project.description);
       setCategory(project.category);
-      setBudgetDisplay(formatCOPInput(parseFloat(project.budget)));
-      setBudgetValue(parseFloat(project.budget));
+      const b = parseBudget(project.budget);
+      setBudgetMode(b === null ? 'quote' : 'estimate');
+      setBudgetDisplay(b === null ? '' : formatCOPInput(b));
+      setBudgetValue(b);
+      setBudgetError(undefined);
       setSelectedSkills(project.skills_required || []);
       setWorkMode(toWorkMode(project.work_mode));
       setLocation(toLocationValue(project.department_code, project.municipality_code));
@@ -128,10 +136,20 @@ export default function EditProjectModal({ isOpen, onClose, project }: EditProje
     setShowCategoryDropdown(false);
   }
 
-  function handleBudgetChange(e: React.ChangeEvent<HTMLInputElement>): void {
-    const numericValue = parseCOPInput(e.target.value);
+  function handleBudgetChange(raw: string): void {
+    const numericValue = parseCOPInput(raw);
     setBudgetDisplay(formatCOPInput(numericValue));
-    setBudgetValue(numericValue);
+    setBudgetValue(numericValue > 0 ? numericValue : null);
+    setBudgetError(undefined);
+  }
+
+  function handleBudgetModeChange(mode: BudgetMode): void {
+    setBudgetMode(mode);
+    setBudgetError(undefined);
+    if (mode === 'quote') {
+      setBudgetDisplay('');
+      setBudgetValue(null);
+    }
   }
 
   function toggleSkill(skill: string): void {
@@ -152,12 +170,19 @@ export default function EditProjectModal({ isOpen, onClose, project }: EditProje
     setIsSubmitting(true);
     setError(null);
     setFieldErrors({});
+    setBudgetError(undefined);
+
+    if (budgetMode === 'estimate' && !budgetValue) {
+      setBudgetError('Escribe el valor estimado');
+      setIsSubmitting(false);
+      return;
+    }
 
     const payload = {
       title,
       description,
       category,
-      budget: budgetValue,
+      budget: budgetMode === 'quote' ? null : budgetValue,
       budget_currency: project.budget_currency || 'COP',
       skills_required: selectedSkills,
       work_mode: workMode,
@@ -301,23 +326,14 @@ export default function EditProjectModal({ isOpen, onClose, project }: EditProje
             </div>
 
             {/* Budget */}
-            <div>
-              <label htmlFor="edit-budget" className="block text-sm font-medium text-gray-700 mb-1.5">
-                Presupuesto (COP)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
-                <input
-                  id="edit-budget"
-                  type="text"
-                  inputMode="numeric"
-                  value={budgetDisplay}
-                  onChange={handleBudgetChange}
-                  className="w-full pl-8 pr-14 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
-                />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">COP</span>
-              </div>
-            </div>
+            <BudgetFields
+              idPrefix="edit-budget"
+              mode={budgetMode}
+              onModeChange={handleBudgetModeChange}
+              display={budgetDisplay}
+              onDisplayChange={handleBudgetChange}
+              error={budgetError}
+            />
 
             {/* Work mode + location */}
             <WorkModeFields

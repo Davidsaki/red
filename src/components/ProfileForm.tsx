@@ -19,6 +19,7 @@ import type { TaxonomyCategory } from '@/lib/taxonomy-search';
 interface ProfileFormProps {
   profile: ProfileResponse;
   taxonomy: TaxonomyCategory[];
+  isAdmin: boolean;
 }
 
 type FieldErrors = Record<string, string>;
@@ -31,7 +32,7 @@ function formatPhoneForInput(phone: string | null): string {
   return phone ? phone.replace(/^\+57/, '') : '';
 }
 
-export default function ProfileForm({ profile, taxonomy }: ProfileFormProps) {
+export default function ProfileForm({ profile, taxonomy, isAdmin }: ProfileFormProps) {
   const router = useRouter();
   const { update } = useSession();
 
@@ -339,7 +340,11 @@ export default function ProfileForm({ profile, taxonomy }: ProfileFormProps) {
           </div>
         </dl>
         <div className="pt-3 border-t border-gray-100">
-          {deleteSent ? (
+          {isAdmin ? (
+            <p className="text-sm text-gray-500">
+              Las cuentas de administrador no se pueden eliminar desde aquí.
+            </p>
+          ) : deleteSent ? (
             <p className="text-sm text-green-700">Recibimos tu solicitud; te contactaremos por correo.</p>
           ) : (
             <button

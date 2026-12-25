@@ -11,6 +11,7 @@ import ProjectExecutionActions, { type FinishedApplication } from './ProjectExec
 import ReviewModal from './ReviewModal';
 import StarsDisplay from './StarsDisplay';
 import { applicationStatusStyle } from '@/lib/status';
+import { parseBudget } from '@/lib/budget';
 
 interface UserApplication {
   id: number;
@@ -28,7 +29,7 @@ interface ProjectActionsProps {
     title: string;
     description: string;
     category: string;
-    budget: string;
+    budget: string | null;
     budget_currency: string;
     skills_required: string[];
     status: string;
@@ -274,7 +275,7 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
         onClose={() => setShowApply(false)}
         projectId={project.id}
         projectTitle={project.title}
-        projectBudget={parseFloat(project.budget)}
+        projectBudget={parseBudget(project.budget)}
         projectCurrency={project.budget_currency || 'COP'}
       />
 
@@ -312,7 +313,7 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
 
           <div>
             <label htmlFor="editAppBid" className="block text-sm font-medium text-gray-700 mb-1.5">
-              Oferta (COP) — opcional
+              {parseBudget(project.budget) === null ? 'Tu cotización (COP)' : 'Oferta (COP)'} — opcional
             </label>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
@@ -327,6 +328,11 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
               />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">COP</span>
             </div>
+            {parseBudget(project.budget) === null && (
+              <p className="mt-1 text-xs text-gray-400">
+                Si el valor depende de materiales u otros factores, explícalo en tu propuesta.
+              </p>
+            )}
           </div>
 
           <div className="flex gap-3 pt-2">

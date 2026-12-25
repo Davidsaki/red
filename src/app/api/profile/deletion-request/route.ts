@@ -12,11 +12,20 @@ export async function POST(): Promise<NextResponse> {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userResult = await sql`SELECT id, name, email FROM users WHERE email = ${session.user.email}`;
+    const userResult = await sql`SELECT id, name, email, role FROM users WHERE email = ${session.user.email}`;
     if (userResult.rows.length === 0) {
       return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 });
     }
-    const user = userResult.rows[0] as { id: number; name: string | null; email: string };
+    const user = userResult.rows[0] as { id: number; name: string | null; email: string; role: string | null };
+
+    // Admin accounts can't be removed through the self-service flow: losing the
+    // last admin would lock everyone out of the admin panel.
+    if (user.role === 'admin') {
+      return NextResponse.json(
+        { success: false, error: 'Las cuentas de administrador no se pueden eliminar desde aquí.' },
+        { status: 403 }
+      );
+    }
 
     if (await isRateLimited(`deletion:user:${user.id}`)) {
       return NextResponse.json(

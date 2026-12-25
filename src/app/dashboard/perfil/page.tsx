@@ -22,7 +22,7 @@ export default async function ProfilePage() {
       <Header />
       <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
         <h1 className="text-xl font-semibold text-gray-900">Mi perfil</h1>
-        <ProfileForm profile={profile} taxonomy={taxonomy} />
+        <ProfileForm profile={profile} taxonomy={taxonomy} isAdmin={session.user.role === 'admin'} />
       </div>
     </div>
   );

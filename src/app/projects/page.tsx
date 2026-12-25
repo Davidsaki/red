@@ -51,12 +51,12 @@ async function getProjects(params: { [key: string]: string | undefined }) {
   }
 
   if (budgetMin) {
-    conditions.push(`p.budget >= $${paramIndex++}`);
+    conditions.push(`(p.budget IS NULL OR p.budget >= $${paramIndex++})`);
     queryParams.push(parseFloat(budgetMin));
   }
 
   if (budgetMax) {
-    conditions.push(`p.budget <= $${paramIndex++}`);
+    conditions.push(`(p.budget IS NULL OR p.budget <= $${paramIndex++})`);
     queryParams.push(parseFloat(budgetMax));
   }
 

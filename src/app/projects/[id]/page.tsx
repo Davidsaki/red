@@ -3,7 +3,7 @@ import { sql } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import CurrencyDisplay from '@/components/CurrencyDisplay';
+import BudgetDisplay from '@/components/BudgetDisplay';
 import ProjectActions from '@/components/ProjectActions';
 import Header from '@/components/Header';
 import SelectContractorButton from '@/components/SelectContractorButton';
@@ -146,10 +146,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                   ? `Otro (${project.suggested_category_name})`
                   : project.category}
               </span>
-              <CurrencyDisplay
-                amount={parseFloat(project.budget)}
-                currency={project.budget_currency || 'COP'}
-              />
+              <BudgetDisplay budget={project.budget} currency={project.budget_currency} />
               {project.work_mode && (
                 <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-100 text-gray-600">
                   {WORK_MODE_LABELS[project.work_mode as WorkMode] ?? project.work_mode}
@@ -245,12 +242,11 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                         <p className="text-xs text-gray-500 truncate">{acceptedApplication.freelancer_email}</p>
                       </div>
                     </div>
-                    {acceptedApplication.bid && (
-                      <CurrencyDisplay
-                        amount={parseFloat(acceptedApplication.bid)}
-                        currency={project.budget_currency || 'COP'}
-                      />
-                    )}
+                    <BudgetDisplay
+                      budget={acceptedApplication.bid}
+                      currency={project.budget_currency}
+                      emptyLabel="Sin cotización"
+                    />
                   </div>
                   <p className="text-sm text-gray-600 whitespace-pre-wrap mt-3">{acceptedApplication.proposal}</p>
                 </div>
@@ -311,12 +307,11 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          {app.bid && (
-                            <CurrencyDisplay
-                              amount={parseFloat(app.bid)}
-                              currency={project.budget_currency || 'COP'}
-                            />
-                          )}
+                          <BudgetDisplay
+                            budget={app.bid}
+                            currency={project.budget_currency}
+                            emptyLabel="Sin cotización"
+                          />
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium ${applicationStatusStyle(app.status).badge}`}>
                             {applicationStatusStyle(app.status).label}
                           </span>

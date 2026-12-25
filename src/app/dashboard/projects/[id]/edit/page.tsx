@@ -6,6 +6,8 @@ import { projectSchema, ProjectFormData } from '@/lib/validations';
 import { useState, useEffect, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
 import WorkModeFields from '@/components/WorkModeFields';
+import BudgetFields, { type BudgetMode } from '@/components/BudgetFields';
+import { parseBudget } from '@/lib/budget';
 
 interface CategoryWithSkills {
   id: number;
@@ -39,6 +41,7 @@ export default function EditProjectPage({ params }: { params: Promise<{ id: stri
   const [categories, setCategories] = useState<CategoryWithSkills[]>([]);
   const [availableSkills, setAvailableSkills] = useState<string[]>([]);
   const [budgetDisplay, setBudgetDisplay] = useState('');
+  const [budgetMode, setBudgetMode] = useState<BudgetMode>('quote');
 
   // Category combobox state
   const [categorySearch, setCategorySearch] = useState('');
@@ -51,6 +54,8 @@ export default function EditProjectPage({ params }: { params: Promise<{ id: stri
     handleSubmit,
     formState: { errors, isSubmitted },
     setValue,
+    setError: setFieldError,
+    clearErrors,
     watch,
     reset,
   } = useForm<ProjectFormData>({
@@ -104,7 +109,7 @@ export default function EditProjectPage({ params }: { params: Promise<{ id: stri
           title: p.title,
           description: p.description,
           category: p.category,
-          budget: parseFloat(p.budget),
+          budget: parseBudget(p.budget),
           budget_currency: p.budget_currency || 'COP',
           skills_required: p.skills_required || [],
           work_mode: p.work_mode || 'remote',
@@ -113,7 +118,9 @@ export default function EditProjectPage({ params }: { params: Promise<{ id: stri
         });
         setSelectedCategoryName(p.category);
         setSelectedSkills(p.skills_required || []);
-        setBudgetDisplay(formatCOPInput(parseFloat(p.budget)));
+        const loadedBudget = parseBudget(p.budget);
+        setBudgetMode(loadedBudget === null ? 'quote' : 'estimate');
+        setBudgetDisplay(loadedBudget === null ? '' : formatCOPInput(loadedBudget));
         setIsLoading(false);
       } catch {
         setError('Error al cargar los datos del proyecto');
@@ -172,14 +179,27 @@ export default function EditProjectPage({ params }: { params: Promise<{ id: stri
     setValue('skills_required', newSkills);
   };
 
-  function handleBudgetChange(e: React.ChangeEvent<HTMLInputElement>): void {
-    const raw = e.target.value;
+  function handleBudgetChange(raw: string): void {
     const numericValue = parseCOPInput(raw);
     setBudgetDisplay(formatCOPInput(numericValue));
-    setValue('budget', numericValue);
+    setValue('budget', numericValue > 0 ? numericValue : undefined);
+    clearErrors('budget');
+  }
+
+  function handleBudgetModeChange(mode: BudgetMode): void {
+    setBudgetMode(mode);
+    clearErrors('budget');
+    if (mode === 'quote') {
+      setBudgetDisplay('');
+      setValue('budget', null);
+    }
   }
 
   const onSubmit = async (data: ProjectFormData) => {
+    if (budgetMode === 'estimate' && !data.budget) {
+      setFieldError('budget', { message: 'Escribe el valor estimado' });
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
 
@@ -318,29 +338,15 @@ export default function EditProjectPage({ params }: { params: Promise<{ id: stri
               )}
             </div>
 
-            {/* Budget with formatting */}
-            <div>
-              <label htmlFor="budget" className="block text-sm font-medium text-gray-700 mb-1">
-                Presupuesto (COP) *
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">$</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  id="budget"
-                  value={budgetDisplay}
-                  onChange={handleBudgetChange}
-                  placeholder="500.000"
-                  className="w-full pl-8 pr-16 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">COP</span>
-              </div>
-              <input type="hidden" {...register('budget_currency')} value="COP" />
-              {errors.budget && (
-                <p className="mt-1 text-sm text-red-600">{errors.budget.message}</p>
-              )}
-            </div>
+            {/* Budget */}
+            <BudgetFields
+              mode={budgetMode}
+              onModeChange={handleBudgetModeChange}
+              display={budgetDisplay}
+              onDisplayChange={handleBudgetChange}
+              error={errors.budget?.message}
+            />
+            <input type="hidden" {...register('budget_currency')} value="COP" />
 
             {/* Work mode + location */}
             <WorkModeFields

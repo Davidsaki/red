@@ -368,6 +368,17 @@ describe('POST /api/profile/deletion-request', () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
+  it('returns 403 for admin accounts and sends nothing', async () => {
+    mockSession.mockResolvedValue({ user: { email: 'admin@example.com' } });
+    mockSql.mockResolvedValue({ rows: [{ id: 1, name: 'Admin', email: 'admin@example.com', role: 'admin' }] });
+    mockLimited.mockResolvedValue(false);
+
+    const res = await deletionPOST();
+
+    expect(res.status).toBe(403);
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
   it('emails the admins', async () => {
     setupUser();
     mockLimited.mockResolvedValue(false);

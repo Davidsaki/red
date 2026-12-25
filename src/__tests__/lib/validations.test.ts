@@ -207,3 +207,24 @@ describe('categorySuggestionSchema', () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe('optional budget ("Por cotizar")', () => {
+  const base = {
+    title: 'Proyecto de prueba',
+    description: 'Descripción lo suficientemente larga para validar correctamente',
+    category: 'Desarrollo Web',
+    skills_required: ['React'],
+    work_mode: 'remote',
+  };
+
+  it('accepts null and absent budget', () => {
+    expect(projectSchema.safeParse({ ...base, budget: null }).success).toBe(true);
+    expect(projectSchema.safeParse(base).success).toBe(true);
+  });
+
+  it('rejects zero or too-high budgets', () => {
+    expect(projectSchema.safeParse({ ...base, budget: 0 }).success).toBe(false);
+    expect(projectSchema.safeParse({ ...base, budget: 50_000_000_001 }).success).toBe(false);
+    expect(projectSchema.safeParse({ ...base, budget: 150_000_000 }).success).toBe(true);
+  });
+});

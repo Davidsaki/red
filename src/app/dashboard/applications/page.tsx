@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { applicationStatusStyle } from '@/lib/status';
 import StarsDisplay from '@/components/StarsDisplay';
+import { parseBudget } from '@/lib/budget';
 
 interface Application {
   id: number;
@@ -14,7 +15,7 @@ interface Application {
   status: string;
   created_at: string;
   project_title: string;
-  project_budget: string;
+  project_budget: string | null;
   project_budget_currency: string;
   project_status: string;
   review_rating: number | null;
@@ -74,7 +75,7 @@ function ApplicationsContent() {
   const projectId = searchParams.get('projectId');
 
   // Apply mode state
-  const [projectInfo, setProjectInfo] = useState<{ id: number; title: string; budget: string; budget_currency: string } | null>(null);
+  const [projectInfo, setProjectInfo] = useState<{ id: number; title: string; budget: string | null; budget_currency: string } | null>(null);
   const [proposal, setProposal] = useState('');
   const [customBid, setCustomBid] = useState(false);
   const [bidDisplay, setBidDisplay] = useState('');
@@ -100,9 +101,9 @@ function ApplicationsContent() {
         .then((data) => {
           if (data.success) {
             setProjectInfo(data.project);
-            const budget = parseFloat(data.project.budget);
-            setBidValue(budget);
-            setBidDisplay(formatCOPInput(budget));
+            const budget = parseBudget(data.project.budget);
+            setBidValue(budget ?? 0);
+            setBidDisplay(budget === null ? '' : formatCOPInput(budget));
           }
           setIsLoading(false);
         })
@@ -131,11 +132,13 @@ function ApplicationsContent() {
   function handleToggleBid(checked: boolean): void {
     setCustomBid(checked);
     if (!checked && projectInfo) {
-      const budget = parseFloat(projectInfo.budget);
-      setBidValue(budget);
-      setBidDisplay(formatCOPInput(budget));
+      const budget = parseBudget(projectInfo.budget);
+      setBidValue(budget ?? 0);
+      setBidDisplay(budget === null ? '' : formatCOPInput(budget));
     }
   }
+
+  const hasBudget = projectInfo !== null && parseBudget(projectInfo.budget) !== null;
 
   async function handleSubmitApplication(e: React.FormEvent): Promise<void> {
     e.preventDefault();
@@ -253,7 +256,7 @@ function ApplicationsContent() {
             {projectInfo && (
               <div className="mb-5 p-3.5 bg-gray-50 rounded-xl">
                 <p className="text-sm font-medium text-gray-900">{projectInfo.title}</p>
-                <p className="text-xs text-gray-500 mt-0.5">Presupuesto: {formatCOP(parseFloat(projectInfo.budget))}</p>
+                <p className="text-xs text-gray-500 mt-0.5">Presupuesto: {hasBudget ? formatCOP(parseBudget(projectInfo.budget) as number) : 'Por cotizar'}</p>
               </div>
             )}
 
@@ -280,32 +283,41 @@ function ApplicationsContent() {
               </div>
 
               <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <input
-                    type="checkbox"
-                    id="customBidPage"
-                    checked={customBid}
-                    onChange={(e) => handleToggleBid(e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <label htmlFor="customBidPage" className="text-sm font-medium text-gray-700">Modificar oferta</label>
-                </div>
+                {hasBudget ? (
+                  <div className="flex items-center gap-2 mb-2">
+                    <input
+                      type="checkbox"
+                      id="customBidPage"
+                      checked={customBid}
+                      onChange={(e) => handleToggleBid(e.target.checked)}
+                      className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <label htmlFor="customBidPage" className="text-sm font-medium text-gray-700">Modificar oferta</label>
+                  </div>
+                ) : (
+                  <label htmlFor="bidInputPage" className="block text-sm font-medium text-gray-700 mb-1.5">Tu cotización (COP) — opcional</label>
+                )}
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
                   <input
                     type="text"
                     inputMode="numeric"
+                    id="bidInputPage"
                     value={bidDisplay}
                     onChange={handleBidChange}
-                    disabled={!customBid}
+                    placeholder={hasBudget ? undefined : '300.000'}
+                    disabled={hasBudget && !customBid}
                     className={`w-full pl-8 pr-14 py-2.5 border border-gray-200 rounded-xl text-sm transition-all ${
-                      customBid ? 'bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent' : 'bg-gray-50 text-gray-500 cursor-not-allowed'
+                      customBid || !hasBudget ? 'bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent' : 'bg-gray-50 text-gray-500 cursor-not-allowed'
                     }`}
                   />
                   <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">COP</span>
                 </div>
-                {!customBid && (
+                {hasBudget && !customBid && (
                   <p className="mt-1 text-xs text-gray-400">Oferta igual al presupuesto del proyecto</p>
+                )}
+                {!hasBudget && (
+                  <p className="mt-1 text-xs text-gray-400">Si el valor depende de materiales u otros factores, explícalo en tu propuesta.</p>
                 )}
               </div>
 

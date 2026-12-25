@@ -49,12 +49,12 @@ export async function GET(request: NextRequest) {
     }
 
     if (budgetMin) {
-      conditions.push(`p.budget >= $${paramIndex++}`);
+      conditions.push(`(p.budget IS NULL OR p.budget >= $${paramIndex++})`);
       params.push(parseFloat(budgetMin));
     }
 
     if (budgetMax) {
-      conditions.push(`p.budget <= $${paramIndex++}`);
+      conditions.push(`(p.budget IS NULL OR p.budget <= $${paramIndex++})`);
       params.push(parseFloat(budgetMax));
     }
 
@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
         ${title},
         ${description},
         ${category},
-        ${budget},
+        ${budget ?? null},
         ${currency},
         ${user.id},
         ${skillsArray}::text[],

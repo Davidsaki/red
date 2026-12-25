@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import CurrencyDisplay from './CurrencyDisplay';
+import BudgetDisplay from './BudgetDisplay';
 import { formatLocation } from '@/lib/colombia';
 import { projectStatusStyle } from '@/lib/status';
 import { WORK_MODE_LABELS, type WorkMode } from '@/lib/validations';
@@ -11,7 +11,7 @@ interface ProjectCardProps {
     description: string;
     category: string;
     suggested_category_name?: string | null;
-    budget: string;
+    budget: string | null;
     budget_currency?: string;
     skills_required: string[];
     created_at: string;
@@ -67,10 +67,7 @@ export default function ProjectCard({ project }: ProjectCardProps) {
             ? `Otro (${project.suggested_category_name})`
             : project.category}
         </span>
-        <CurrencyDisplay
-          amount={parseFloat(project.budget)}
-          currency={(project.budget_currency as 'COP' | 'USD') || 'COP'}
-        />
+        <BudgetDisplay budget={project.budget} currency={project.budget_currency} />
       </div>
 
       {modalityBadge && (

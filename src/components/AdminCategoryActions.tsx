@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { parseBudget } from '@/lib/budget';
 
 interface RelatedProject {
   id: number;
   title: string;
   description: string;
   category: string;
-  budget: string;
+  budget: string | null;
   budget_currency: string;
   skills_required: string[];
   status: string;
@@ -243,7 +244,7 @@ export default function AdminCategoryActions({
                             <div>
                               <span className="text-xs font-medium text-gray-500">Presupuesto</span>
                               <p className="text-sm font-semibold text-blue-600">
-                                {formatCOP(parseFloat(cat.related_project.budget))}
+                                {parseBudget(cat.related_project.budget) === null ? 'Por cotizar' : formatCOP(parseBudget(cat.related_project.budget) as number)}
                               </p>
                             </div>
                             <div>

@@ -1,14 +1,15 @@
-import { projectStatusStyle } from '@/lib/status';
+import { applicationStatusStyle } from '@/lib/status';
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sql, pool } from "@/lib/db";
 import Link from "next/link";
-import CurrencyDisplay from "@/components/CurrencyDisplay";
+import BudgetDisplay from "@/components/BudgetDisplay";
 import ProjectCarousel from "@/components/ProjectCarousel";
 import DashboardSearch from "@/components/DashboardSearch";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import Header from "@/components/Header";
 import Avatar from "@/components/Avatar";
+import MyProjectRow, { type MyProjectRowData } from "@/components/MyProjectRow";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -43,15 +44,42 @@ export default async function DashboardPage() {
   const categories = categoriesResult.rows;
 
   // Fetch user-specific data (depends on userId)
-  let projects: any[] = [];
+  let projects: MyProjectRowData[] = [];
+  let projectCount = 0;
   let applicationCount = 0;
+  let recentApplications: {
+    id: number;
+    project_id: number;
+    project_title: string;
+    status: string;
+    bid: string | null;
+    budget_currency: string | null;
+    created_at: string;
+  }[] = [];
   let pendingReviews: { id: number; project_id: number; project_title: string; freelancer_name: string | null }[] = [];
 
   if (userId) {
-    const [projectsResult, appCountResult, appCountsResult, pendingReviewsResult] = await Promise.all([
-      sql`SELECT * FROM projects WHERE employer_id = ${userId} ORDER BY created_at DESC`,
+    const [projectsResult, projectCountResult, appCountResult, recentAppsResult, pendingReviewsResult] = await Promise.all([
+      pool.query(
+        `SELECT p.*,
+                (SELECT COUNT(*)::int FROM applications a WHERE a.project_id = p.id) AS application_count
+         FROM projects p
+         WHERE p.employer_id = $1
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT 5`,
+        [userId],
+      ),
+      sql`SELECT COUNT(*)::int as count FROM projects WHERE employer_id = ${userId}`,
       sql`SELECT COUNT(*)::int as count FROM applications WHERE freelancer_id = ${userId}`,
-      sql`SELECT project_id, COUNT(*)::int as cnt FROM applications GROUP BY project_id`,
+      sql`
+        SELECT a.id, a.project_id, p.title AS project_title, a.status, a.bid,
+               p.budget_currency, a.created_at
+        FROM applications a
+        JOIN projects p ON p.id = a.project_id
+        WHERE a.freelancer_id = ${userId}
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT 5
+      `,
       sql`
         SELECT a.id, a.project_id, p.title AS project_title, u.name AS freelancer_name
         FROM applications a
@@ -64,21 +92,12 @@ export default async function DashboardPage() {
       `,
     ]);
 
-    // Build a map of project_id -> application count
-    const appCountMap: Record<number, number> = {};
-    for (const row of appCountsResult.rows) {
-      appCountMap[row.project_id] = Number(row.cnt) || 0;
-    }
-
-    projects = projectsResult.rows.map((p: any) => ({
-      ...p,
-      application_count: appCountMap[p.id] || 0,
-    }));
+    projects = projectsResult.rows as MyProjectRowData[];
+    projectCount = projectCountResult.rows[0]?.count || 0;
     applicationCount = appCountResult.rows[0]?.count || 0;
+    recentApplications = recentAppsResult.rows as typeof recentApplications;
     pendingReviews = pendingReviewsResult.rows as typeof pendingReviews;
   }
-
-  const projectCount = projects.length;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -174,7 +193,7 @@ export default async function DashboardPage() {
             </Link>
           }
         >
-          {projects.length === 0 ? (
+          {projectCount === 0 ? (
             <div className="text-center py-8">
               <p className="text-gray-500 mb-3">No tienes proyectos publicados aún.</p>
               <Link
@@ -186,48 +205,14 @@ export default async function DashboardPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {projects.map((project: any) => (
-                <div
-                  key={project.id}
-                  className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors"
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <Link href={`/projects/${project.id}`} className="font-semibold text-gray-900 hover:text-blue-600 transition-colors">
-                        {project.title}
-                      </Link>
-                      <div className="flex flex-wrap items-center gap-2 mt-2">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${projectStatusStyle(project.status).badge}`}>
-                          {projectStatusStyle(project.status).label}
-                        </span>
-                        <span className="text-sm text-gray-500">
-                          {project.category === 'Otro' && project.suggested_category_name
-                            ? `Otro (${project.suggested_category_name})`
-                            : project.category}
-                        </span>
-                        <CurrencyDisplay
-                          amount={parseFloat(project.budget)}
-                          currency={project.budget_currency || 'COP'}
-                        />
-                        {Number(project.application_count) > 0 && (
-                          <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700"
-                            title={`${project.application_count} aplicación${Number(project.application_count) !== 1 ? 'es' : ''}`}
-                          >
-                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                            </svg>
-                            {project.application_count} aplicación{Number(project.application_count) !== 1 ? 'es' : ''}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="text-xs text-gray-400 ml-4">
-                      {new Date(project.created_at).toLocaleDateString()}
-                    </div>
-                  </div>
-                </div>
+              {projects.map((project) => (
+                <MyProjectRow key={project.id} project={project} />
               ))}
+              <div className="pt-1">
+                <Link href="/dashboard/projects" className="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                  Ver todos mis proyectos →{projectCount > 5 ? ` (${projectCount})` : ''}
+                </Link>
+              </div>
             </div>
           )}
         </CollapsibleSection>
@@ -245,14 +230,35 @@ export default async function DashboardPage() {
               </Link>
             </div>
           ) : (
-            <div className="flex items-center justify-between">
-              <p className="text-gray-600">Tienes {applicationCount} aplicación(es).</p>
-              <Link
-                href="/dashboard/applications"
-                className="text-sm text-blue-600 hover:text-blue-800 font-medium"
-              >
-                Ver mis aplicaciones →
-              </Link>
+            <div className="space-y-3">
+              {recentApplications.map((app) => {
+                const style = applicationStatusStyle(app.status);
+                return (
+                  <div key={app.id} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <Link href={`/projects/${app.project_id}`} className="font-semibold text-gray-900 hover:text-blue-600 transition-colors">
+                          {app.project_title}
+                        </Link>
+                        <div className="flex flex-wrap items-center gap-2 mt-2">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${style.badge}`}>
+                            {style.label}
+                          </span>
+                          <BudgetDisplay budget={app.bid} currency={app.budget_currency} emptyLabel="Sin cotización" />
+                        </div>
+                      </div>
+                      <div className="text-xs text-gray-400 ml-4">
+                        {new Date(app.created_at).toLocaleDateString()}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="pt-1">
+                <Link href="/dashboard/applications" className="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                  Ver todas mis aplicaciones →{applicationCount > 5 ? ` (${applicationCount})` : ''}
+                </Link>
+              </div>
             </div>
           )}
         </CollapsibleSection>

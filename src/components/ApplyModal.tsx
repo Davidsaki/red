@@ -9,7 +9,7 @@ interface ApplyModalProps {
   onClose: () => void;
   projectId: number;
   projectTitle: string;
-  projectBudget: number;
+  projectBudget: number | null;
   projectCurrency: string;
 }
 
@@ -44,8 +44,9 @@ export default function ApplyModal({
   const router = useRouter();
   const [proposal, setProposal] = useState('');
   const [customBid, setCustomBid] = useState(false);
-  const [bidDisplay, setBidDisplay] = useState(formatCOPInput(projectBudget));
-  const [bidValue, setBidValue] = useState<number>(projectBudget);
+  const hasBudget = projectBudget !== null;
+  const [bidDisplay, setBidDisplay] = useState(hasBudget ? formatCOPInput(projectBudget) : '');
+  const [bidValue, setBidValue] = useState<number>(projectBudget ?? 0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -60,8 +61,8 @@ export default function ApplyModal({
   function handleToggleBid(checked: boolean): void {
     setCustomBid(checked);
     if (!checked) {
-      setBidValue(projectBudget);
-      setBidDisplay(formatCOPInput(projectBudget));
+      setBidValue(projectBudget ?? 0);
+      setBidDisplay(hasBudget ? formatCOPInput(projectBudget) : '');
     }
   }
 
@@ -98,8 +99,8 @@ export default function ApplyModal({
   function handleClose(): void {
     setProposal('');
     setCustomBid(false);
-    setBidValue(projectBudget);
-    setBidDisplay(formatCOPInput(projectBudget));
+    setBidValue(projectBudget ?? 0);
+    setBidDisplay(hasBudget ? formatCOPInput(projectBudget) : '');
     setError(null);
     setSuccess(false);
     onClose();
@@ -130,7 +131,9 @@ export default function ApplyModal({
           <div className="mb-4 p-3 bg-gray-50 rounded-xl">
             <p className="text-sm font-medium text-gray-900">{projectTitle}</p>
             <p className="text-xs text-gray-500 mt-0.5">
-              Presupuesto: {formatCOP(projectBudget)} {projectCurrency}
+              {hasBudget
+                ? `Presupuesto: ${formatCOP(projectBudget)} ${projectCurrency}`
+                : 'Presupuesto: Por cotizar'}
             </p>
           </div>
 
@@ -161,38 +164,51 @@ export default function ApplyModal({
 
             {/* Bid with checkbox */}
             <div>
-              <div className="flex items-center gap-2 mb-2">
-                <input
-                  type="checkbox"
-                  id="customBid"
-                  checked={customBid}
-                  onChange={(e) => handleToggleBid(e.target.checked)}
-                  className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-                <label htmlFor="customBid" className="text-sm font-medium text-gray-700">
-                  Modificar oferta
+              {hasBudget ? (
+                <div className="flex items-center gap-2 mb-2">
+                  <input
+                    type="checkbox"
+                    id="customBid"
+                    checked={customBid}
+                    onChange={(e) => handleToggleBid(e.target.checked)}
+                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <label htmlFor="customBid" className="text-sm font-medium text-gray-700">
+                    Modificar oferta
+                  </label>
+                </div>
+              ) : (
+                <label htmlFor="bidInput" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Tu cotización (COP) — opcional
                 </label>
-              </div>
+              )}
 
               <div className="relative">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
                 <input
                   type="text"
                   inputMode="numeric"
+                  id="bidInput"
                   value={bidDisplay}
                   onChange={handleBidChange}
-                  disabled={!customBid}
+                  placeholder={hasBudget ? undefined : '300.000'}
+                  disabled={hasBudget && !customBid}
                   className={`w-full pl-8 pr-14 py-2.5 border border-gray-200 rounded-xl text-sm transition-all ${
-                    customBid
+                    customBid || !hasBudget
                       ? 'bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent'
                       : 'bg-gray-50 text-gray-500 cursor-not-allowed'
                   }`}
                 />
                 <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">COP</span>
               </div>
-              {!customBid && (
+              {hasBudget && !customBid && (
                 <p className="mt-1 text-xs text-gray-400">
                   Oferta igual al presupuesto del proyecto
+                </p>
+              )}
+              {!hasBudget && (
+                <p className="mt-1 text-xs text-gray-400">
+                  Si el valor depende de materiales u otros factores, explícalo en tu propuesta.
                 </p>
               )}
             </div>

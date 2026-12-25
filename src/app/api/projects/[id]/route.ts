@@ -105,7 +105,7 @@ export async function PUT(
         title = ${title},
         description = ${description},
         category = ${category},
-        budget = ${budget},
+        budget = ${budget ?? null},
         budget_currency = ${currency},
         skills_required = ${skillsArray}::text[],
         work_mode = ${work_mode},

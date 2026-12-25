@@ -8,7 +8,7 @@ interface Project {
   title: string;
   description: string;
   category: string;
-  budget: string;
+  budget: string | null;
   budget_currency?: string;
   skills_required: string[];
   created_at: string;

@@ -83,6 +83,17 @@ describe('GET /api/projects', () => {
     expect(countCallParams).toContain('Desarrollo Web');
   });
 
+  it('keeps "Por cotizar" projects when filtering by budget range', async () => {
+    mockPool.query
+      .mockResolvedValueOnce({ rows: [{ total: '0' }] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    await GET(createRequest('http://localhost:3000/api/projects?budgetMin=100000&budgetMax=900000'));
+    const countSql: string = mockPool.query.mock.calls[0][0];
+    expect(countSql).toContain('(p.budget IS NULL OR p.budget >= $');
+    expect(countSql).toContain('(p.budget IS NULL OR p.budget <= $');
+  });
+
   it('limits page size to 50', async () => {
     mockPool.query
       .mockResolvedValueOnce({ rows: [{ total: '0' }] })
@@ -140,6 +151,35 @@ describe('POST /api/projects', () => {
     expect(response.status).toBe(200);
     expect(data.success).toBe(true);
     expect(data.project).toBeDefined();
+  });
+
+  it('creates a "Por cotizar" project with budget null and inserts NULL', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { email: 'test@example.com' } });
+
+    for (const body of [{ ...validBody, budget: null }, { ...validBody, budget: undefined }]) {
+      mockSql.mockClear();
+      mockSql
+        .mockResolvedValueOnce({ rows: [{ id: 1, subscription_tier: 'free' }] })
+        .mockResolvedValueOnce({ rows: [{ id: 10, ...body, budget: null }] });
+      const response = await POST(
+        createRequest('http://localhost:3000/api/projects', { method: 'POST', body: JSON.stringify(body) })
+      );
+      expect(response.status).toBe(200);
+      const insertValues = mockSql.mock.calls[1].slice(1);
+      expect(insertValues[3]).toBeNull(); // title, description, category, budget
+    }
+  });
+
+  it('returns 400 when budget exceeds the maximum', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { email: 'test@example.com' } });
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 1, subscription_tier: 'free' }] });
+    const response = await POST(
+      createRequest('http://localhost:3000/api/projects', {
+        method: 'POST',
+        body: JSON.stringify({ ...validBody, budget: 50_000_000_001 }),
+      })
+    );
+    expect(response.status).toBe(400);
   });
 
   it('returns 401 without session', async () => {

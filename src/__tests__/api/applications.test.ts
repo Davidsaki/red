@@ -54,6 +54,17 @@ describe('POST /api/applications', () => {
     expect(data.application).toBeDefined();
   });
 
+  it('returns 400 when bid exceeds the maximum', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { email: 'freelancer@example.com' } });
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 2 }] }); // user lookup
+    const request = createRequest('http://localhost:3000/api/applications', {
+      method: 'POST',
+      body: JSON.stringify({ ...validBody, bid: 50_000_000_001 }),
+    });
+    const response = await POST(request);
+    expect(response.status).toBe(400);
+  });
+
   it('creates application without bid (optional)', async () => {
     mockGetServerSession.mockResolvedValue({ user: { email: 'freelancer@example.com' } });
     mockSql

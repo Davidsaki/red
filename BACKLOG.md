@@ -223,6 +223,25 @@ Flujo base que debe funcionar sin fricción antes de cualquier otra cosa:
   descripciones libres ("me arreglan una gotera") a oficios.
 - **Deploy de A:** agregar `ADMIN_EMAILS` en Vercel → `migrate:prod` → push
   → llamar `/api/init-db` como admin para sembrar los sinónimos.
+  (Hecho dic 2026, commit 8cbd65c.)
+- **Eliminación de cuenta autoservicio (acordado dic 2026; va después del
+  presupuesto opcional, antes del lanzamiento):** reemplaza el "aviso al
+  admin" actual, que exigía borrar a mano en la BD y no tenía pantalla en el
+  admin. Flujo: "Eliminar mi cuenta" → correo con link de un solo uso (1 h,
+  consumo atómico como el magic link) → confirmar → se anonimiza y se cierra
+  la sesión; al admin solo le llega un aviso informativo.
+  - **Anonimizar, no borrar la fila** (soft delete): `deleted_at`, nombre
+    "Usuario eliminado", correo reemplazado (queda libre para un registro
+    nuevo), sin foto/teléfono/bio/zona/oficios/contraseña. Proyectos
+    abiertos → cancelados; aplicaciones pendientes → retiradas. Las reseñas
+    se conservan a nombre de "Usuario eliminado". Cumple Ley 1581
+    (supresión) sin romper el historial de los demás.
+  - **Bloqueos:** no se permite con un trabajo en curso (como empleador o
+    contratista) → pedir finalizarlo o cancelarlo primero. Las cuentas admin
+    no pueden eliminarse por este camino (ya implementado: 403 + texto en
+    el perfil).
+  - Revisar que una sesión JWT abierta de la cuenta anonimizada quede sin
+    acceso (el callback `session` busca por correo).
 - **Cómo verificar:** editar nombre → salir y volver a entrar con Google → el
   nombre editado se mantiene y se ve en el encabezado → abrir
   `/contratistas/[id]` sin sesión → se ven las reseñas y no se ve el teléfono.
