@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { normalizeTerm } from '@/lib/taxonomy-search';
 
 // Get connection string from environment
 const connectionString = process.env.POSTGRES_URL || process.env.DATABASE_URL;
@@ -44,6 +45,62 @@ export async function sql<T = any>(
 
   const result = await pool.query(query, params);
   return { rows: result.rows };
+}
+
+// Sinónimos de uso colombiano para la búsqueda de oficios (por slug de categoría)
+const CATEGORY_ALIASES: Record<string, string[]> = {
+  albanileria: ['maestro de obra', 'obra civil', 'obras civiles', 'construcción', 'mampostería', 'albañil', 'obra blanca', 'ayudante de obra'],
+  plomeria: ['plomero', 'fontanero', 'fontanería', 'tuberías'],
+  electricidad: ['electricista', 'eléctrico', 'instalaciones eléctricas'],
+  carpinteria: ['carpintero', 'ebanista', 'ebanistería'],
+  pintura: ['pintor', 'pintor de casas'],
+  jardineria: ['jardinero', 'paisajismo'],
+  limpieza: ['aseo', 'aseo general', 'limpieza de casas'],
+  'mecanica-automotriz': ['mecánico', 'taller de carros', 'mecánica de motos'],
+  'reparacion-de-electrodomesticos': ['técnico de electrodomésticos', 'línea blanca'],
+  'transporte-y-mudanzas': ['trasteo', 'trasteos', 'acarreos', 'fletes'],
+  'preparacion-de-comidas': ['cocinero', 'chef'],
+  'desarrollo-web': ['programador', 'desarrollador', 'páginas web'],
+  'diseno-grafico': ['diseñador', 'diseñador gráfico'],
+  'marketing-digital': ['community manager', 'publicidad digital'],
+  asesorias: ['asesor', 'consultor'],
+  belleza: ['peluquería', 'manicure', 'estilista', 'barbería'],
+};
+
+// Sinónimos de especialidades: [slug de categoría, nombre de la especialidad, alias]
+const SKILL_ALIASES: [string, string, string[]][] = [
+  ['albanileria', 'Enchapado', ['enchape', 'enchapes']],
+  ['albanileria', 'Estucado', ['estuco']],
+  ['plomeria', 'Destape de cañerías', ['destapes', 'destapar tubería']],
+  ['asesorias', 'Contable', ['contador', 'contabilidad']],
+  ['asesorias', 'Legal', ['abogado']],
+];
+
+async function seedAliases(): Promise<void> {
+  const insertAlias = async (alias: string, categoryId: number | null, skillId: number | null): Promise<void> => {
+    await pool.query(
+      `INSERT INTO taxonomy_aliases (alias, alias_key, category_id, category_skill_id)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (alias_key) DO NOTHING`,
+      [alias, normalizeTerm(alias), categoryId, skillId]
+    );
+  };
+
+  for (const [slug, aliases] of Object.entries(CATEGORY_ALIASES)) {
+    const cat = await pool.query('SELECT id FROM categories WHERE slug = $1', [slug]);
+    if (cat.rows.length === 0) continue;
+    for (const alias of aliases) await insertAlias(alias, cat.rows[0].id, null);
+  }
+
+  for (const [slug, skillName, aliases] of SKILL_ALIASES) {
+    const skill = await pool.query(
+      `SELECT cs.id FROM category_skills cs JOIN categories c ON c.id = cs.category_id
+        WHERE c.slug = $1 AND cs.name = $2`,
+      [slug, skillName]
+    );
+    if (skill.rows.length === 0) continue;
+    for (const alias of aliases) await insertAlias(alias, null, skill.rows[0].id);
+  }
 }
 
 // Seed categories and skills
@@ -157,6 +214,8 @@ export async function seedCategories(): Promise<void> {
       );
     }
   }
+
+  await seedAliases();
 
   // Promote admins from ADMIN_EMAILS env var (comma-separated)
   // Example: ADMIN_EMAILS=user1@gmail.com,user2@gmail.com

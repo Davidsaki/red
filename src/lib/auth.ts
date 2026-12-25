@@ -123,7 +123,10 @@ export const authOptions: NextAuthOptions = {
         } else {
           await sql`
             UPDATE users
-            SET name = ${user.name || 'User'},
+            SET name = CASE
+                  WHEN name IS NULL OR name = '' OR name = 'User' THEN ${user.name || 'User'}
+                  ELSE name
+                END,
                 image = ${user.image || null},
                 email_verified = true
             WHERE email = ${user.email}
@@ -141,13 +144,15 @@ export const authOptions: NextAuthOptions = {
       if (session.user?.email) {
         try {
           const result = await sql`
-            SELECT id, subscription_tier, role FROM users WHERE email = ${session.user.email}
+            SELECT id, name, image, subscription_tier, role FROM users WHERE email = ${session.user.email}
           `;
 
           if (result.rows.length > 0) {
             session.user.id = result.rows[0].id.toString();
             session.user.subscription = result.rows[0].subscription_tier;
             session.user.role = result.rows[0].role;
+            session.user.name = result.rows[0].name;
+            session.user.image = result.rows[0].image;
           }
         } catch (error) {
           console.error('Error fetching user from database:', error);

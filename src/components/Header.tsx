@@ -34,12 +34,22 @@ export default function Header() {
                 <Link
                   href="/dashboard"
                   className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
-                    pathname.startsWith('/dashboard')
+                    pathname.startsWith('/dashboard') && !pathname.startsWith('/dashboard/perfil')
                       ? 'text-blue-600 font-medium'
                       : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                   }`}
                 >
                   Dashboard
+                </Link>
+                <Link
+                  href="/dashboard/perfil"
+                  className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
+                    pathname.startsWith('/dashboard/perfil')
+                      ? 'text-blue-600 font-medium'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                  }`}
+                >
+                  Perfil
                 </Link>
                 <button
                   onClick={() => signOut({ callbackUrl: '/' })}

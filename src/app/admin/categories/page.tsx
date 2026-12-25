@@ -32,7 +32,7 @@ export default async function AdminCategoriesPage() {
       ) as skills
     FROM categories c
     LEFT JOIN users u ON c.suggested_by = u.id
-    LEFT JOIN category_skills cs ON cs.category_id = c.id
+    LEFT JOIN category_skills cs ON cs.category_id = c.id AND cs.status = 'approved'
     GROUP BY c.id, c.name, c.slug, c.status, c.suggested_by, c.created_at,
              c.related_project_id, u.name, u.email
     ORDER BY c.status DESC, c.created_at DESC

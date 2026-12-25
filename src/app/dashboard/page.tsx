@@ -8,6 +8,7 @@ import ProjectCarousel from "@/components/ProjectCarousel";
 import DashboardSearch from "@/components/DashboardSearch";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import Header from "@/components/Header";
+import Avatar from "@/components/Avatar";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -87,23 +88,25 @@ export default async function DashboardPage() {
         <div className="bg-white rounded-lg shadow px-5 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              {session.user?.image && (
-                <img
-                  src={session.user.image}
-                  alt={session.user.name || 'User'}
-                  className="w-10 h-10 rounded-full"
-                />
-              )}
+              <Avatar src={session.user?.image} name={session.user?.name} size={40} />
               <h1 className="text-lg font-semibold text-gray-900">
                 Bienvenido, {session.user?.name}
               </h1>
             </div>
-            <Link
-              href="/dashboard/projects/new"
-              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
-            >
-              + Publicar
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/dashboard/perfil"
+                className="text-sm text-gray-600 hover:text-gray-900 font-medium"
+              >
+                Editar perfil
+              </Link>
+              <Link
+                href="/dashboard/projects/new"
+                className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
+              >
+                + Publicar
+              </Link>
+            </div>
           </div>
         </div>
 

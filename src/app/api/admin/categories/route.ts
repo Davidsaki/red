@@ -32,7 +32,7 @@ export async function GET(): Promise<NextResponse> {
         ) as skills
       FROM categories c
       LEFT JOIN users u ON c.suggested_by = u.id
-      LEFT JOIN category_skills cs ON cs.category_id = c.id
+      LEFT JOIN category_skills cs ON cs.category_id = c.id AND cs.status = 'approved'
       GROUP BY c.id, c.name, c.slug, c.status, c.suggested_by, c.created_at,
                c.related_project_id, u.name, u.email
       ORDER BY c.status DESC, c.created_at DESC
@@ -183,7 +183,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       // Promote approved skills to category_skills
       for (const skillName of cleanSkills) {
         await pool.query(
-          'INSERT INTO category_skills (category_id, name) VALUES ($1, $2) ON CONFLICT (category_id, name) DO NOTHING',
+          "INSERT INTO category_skills (category_id, name) VALUES ($1, $2) ON CONFLICT (category_id, name) DO UPDATE SET status = 'approved'",
           [id, skillName]
         );
       }
@@ -221,7 +221,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
 
       // Get existing category skills to merge with approved ones for the project
       const existingSkillsResult = await pool.query(
-        'SELECT name FROM category_skills WHERE category_id = $1',
+        "SELECT name FROM category_skills WHERE category_id = $1 AND status = 'approved'",
         [existingCategoryId]
       );
       const existingSkillNames = new Set(existingSkillsResult.rows.map((r: any) => r.name));
@@ -238,7 +238,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       // Add selected skills to the existing category (duplicates ignored by ON CONFLICT)
       for (const skillName of cleanSkills) {
         await pool.query(
-          'INSERT INTO category_skills (category_id, name) VALUES ($1, $2) ON CONFLICT (category_id, name) DO NOTHING',
+          "INSERT INTO category_skills (category_id, name) VALUES ($1, $2) ON CONFLICT (category_id, name) DO UPDATE SET status = 'approved'",
           [existingCategoryId, skillName]
         );
       }

@@ -83,3 +83,39 @@ export async function sendContractorSelectedEmail(
     throw new Error(`Resend: ${error.message}`);
   }
 }
+
+/** Admins from ADMIN_EMAILS (comma-separated) plus legacy ADMIN_EMAIL. */
+export function getAdminEmails(): string[] {
+  const emails = [
+    ...(process.env.ADMIN_EMAILS ?? '').split(','),
+    process.env.ADMIN_EMAIL ?? '',
+  ]
+    .map((e) => e.trim())
+    .filter(Boolean);
+  return [...new Set(emails)];
+}
+
+export async function sendAccountDeletionRequestEmail(
+  adminEmails: string[],
+  user: { id: number; name: string | null; email: string }
+): Promise<void> {
+  const { error } = await getResend().emails.send({
+    from: FROM,
+    to: adminEmails,
+    subject: 'Solicitud de eliminación de cuenta — Red de Contratistas',
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px">
+        <h2 style="color:#111827">Solicitud de eliminación de cuenta</h2>
+        <p style="color:#6b7280">Un usuario pidió eliminar su cuenta:</p>
+        <ul style="color:#111827">
+          <li>ID: ${user.id}</li>
+          <li>Nombre: ${escapeHtml(user.name ?? '(sin nombre)')}</li>
+          <li>Correo: ${escapeHtml(user.email)}</li>
+        </ul>
+      </div>
+    `,
+  });
+  if (error) {
+    throw new Error(`Resend: ${error.message}`);
+  }
+}

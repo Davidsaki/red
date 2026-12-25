@@ -496,6 +496,7 @@ Living log of project-specific gotchas and decisions. Read the relevant subsecti
 
 ### Environment
 - Windows PowerShell can block `npm` with an execution-policy error (`npm.ps1` disabled). Fix: use `npm.cmd` instead of `npm`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+- Vitest fails every file with "Cannot read properties of undefined (reading 'config')" when run from a cwd with a lowercase drive letter (`c:/Code/red`, typical in Git Bash). Run tests from `C:\Code\red` (PowerShell) instead — it's the path casing, not the code.
 
 ## Known Issues
 

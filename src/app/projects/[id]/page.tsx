@@ -1,3 +1,4 @@
+import Avatar from '@/components/Avatar';
 import { sql } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import Link from 'next/link';
@@ -189,17 +190,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
             {/* Employer */}
             <div className="pt-5 border-t border-gray-100">
               <div className="flex items-center gap-3">
-                {project.employer_image ? (
-                  <img
-                    src={project.employer_image}
-                    alt={project.employer_name}
-                    className="w-9 h-9 rounded-full ring-2 ring-gray-100"
-                  />
-                ) : (
-                  <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 text-sm font-medium">
-                    {project.employer_name?.charAt(0)?.toUpperCase()}
-                  </div>
-                )}
+                <Avatar
+                  src={project.employer_image}
+                  name={project.employer_name}
+                  size={36}
+                  className="ring-2 ring-gray-100"
+                />
                 <div>
                   <p className="text-sm font-medium text-gray-900">{project.employer_name}</p>
                   <p className="text-xs text-gray-400">Publicado por</p>
@@ -237,13 +233,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                   <p className="text-xs font-semibold text-green-700 uppercase tracking-wider mb-2">Contratista seleccionado</p>
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      {acceptedApplication.freelancer_image ? (
-                        <img src={acceptedApplication.freelancer_image} alt={acceptedApplication.freelancer_name} className="w-9 h-9 rounded-full" />
-                      ) : (
-                        <div className="w-9 h-9 rounded-full bg-green-100 flex items-center justify-center text-sm font-medium text-green-700">
-                          {acceptedApplication.freelancer_name?.charAt(0)?.toUpperCase()}
-                        </div>
-                      )}
+                      <Avatar
+                        src={acceptedApplication.freelancer_image}
+                        name={acceptedApplication.freelancer_name}
+                        size={36}
+                        fallbackClassName="bg-green-100 text-green-700"
+                      />
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-gray-900">{acceptedApplication.freelancer_name}</p>
                         <RatingSummary {...ratings.get(acceptedApplication.freelancer_id)} />
@@ -308,13 +303,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                     <div key={app.id} className="p-4 bg-gray-50/50 rounded-xl border border-gray-100">
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex items-center gap-2.5">
-                          {app.freelancer_image ? (
-                            <img src={app.freelancer_image} alt={app.freelancer_name} className="w-8 h-8 rounded-full" />
-                          ) : (
-                            <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-medium text-gray-500">
-                              {app.freelancer_name?.charAt(0)?.toUpperCase()}
-                            </div>
-                          )}
+                          <Avatar src={app.freelancer_image} name={app.freelancer_name} size={32} />
                           <div>
                             <p className="text-sm font-medium text-gray-900">{app.freelancer_name}</p>
                             <RatingSummary {...ratings.get(app.freelancer_id)} />

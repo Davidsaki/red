@@ -29,9 +29,21 @@ Archivo de notas vivas. Se actualiza en cada sesión de trabajo.
 - [ ] **Aviso al empleador cuando alguien aplica** (correo vía Resend).
 - [ ] **Perfil del contratista:** foto, habilidades, zona, calificaciones y
       trabajos realizados — sin perfil las estrellas pierden fuerza.
+      Diseño acordado en la historia "Perfil editable y perfil público" (dic 2026).
 - [ ] **Pasada mobile-first:** revisar todos los flujos en pantalla de celular.
 
 ### 3. Negociación de precio
+- [ ] **Presupuesto opcional ("Por cotizar") — acordado dic 2026, siguiente
+      fase después del perfil:** al publicar se elige "Tengo un valor
+      estimado" o "Prefiero recibir cotizaciones" (por defecto). Sin monto
+      se muestra "Por cotizar" en listados y detalle; al aplicar, el campo de
+      oferta se llama "Tu cotización" (opcional, sugerir explicar en la
+      propuesta si depende de materiales); los filtros por presupuesto no
+      excluyen los "Por cotizar". La BD ya permite `budget` y `bid` nulos;
+      solo lo exige la validación. **Bug a corregir en la misma fase:**
+      `budget` y `bid` son `decimal(10,2)` (máx. 99.999.999,99) pero la
+      validación permite hasta 50.000 millones → una obra de 150 M falla con
+      error 500. Ampliar a `decimal(14,2)` con migración.
 - [ ] **"Precio acordado" al seleccionar:** el empleador lo escribe al
       seleccionar (prellenado con la oferta del contratista) y queda
       registrado en la contratación. La negociación en sí pasa por WhatsApp.
@@ -162,6 +174,58 @@ Flujo base que debe funcionar sin fricción antes de cualquier otra cosa:
   para dar contexto a otros empleadores. Hoy no se distingue (ambos casos
   quedan como `finished`); se podría derivar del estado del proyecto al
   finalizar o guardar el motivo en `applications`.
+
+### Historia: Perfil editable y perfil público (diseñada dic 2026)
+**Depende de:** nada (la Fase C depende de la A)
+**Prioridad:** Alta — habilita el perfil del contratista y el botón de WhatsApp
+
+- **Hallazgo previo:** el login con Google sobrescribe `name` e `image` en cada
+  ingreso (`signIn` en `src/lib/auth.ts`), y el encabezado usa el nombre de la
+  sesión de Google, no el de la base. Se corrige en la Fase A.
+- **Editable:** nombre (2–80), "Sobre mí" (≤500), zona (depto + municipio
+  DANE), oficios (≤15, sugeridos desde categorías + propios) y WhatsApp
+  privado (celular colombiano +57 3XX…) con casilla de autorización y fecha
+  guardada (Ley 1581).
+- **No editable:** correo (identidad de acceso; cambiarlo exige
+  re-verificar — v2), calificaciones (atadas a la cuenta, no al nombre), y
+  foto en esta etapa (se usa la de Google con iniciales de respaldo; subir
+  foto propia queda para después: requiere almacenamiento y moderación).
+- **Páginas:** `/dashboard/perfil` (privada: datos básicos, como contratista,
+  contacto, cuenta con "Solicitar eliminación de cuenta" que avisa al admin
+  por correo — borrado manual por ahora) y `/contratistas/[id]` (pública,
+  visible sin sesión: nombre, foto/iniciales, zona, oficios, sobre mí,
+  "miembro desde", promedio, trabajos finalizados y reseñas). Las reseñas
+  muestran solo el nombre de pila de quien calificó + el proyecto. **Nunca**
+  muestra correo ni teléfono: la consulta enumera columnas públicas, nunca
+  `SELECT *`.
+- **Datos:** columnas nuevas en `users` (`bio`, `phone`, `phone_consent_at`,
+  `department_code`, `municipality_code`). Oficios ligados al catálogo, no
+  texto libre: `user_categories` (≤5 oficios = categorías) y `user_skills`
+  (≤15 especialidades = `category_skills`). Sinónimos en `taxonomy_aliases`
+  (sembrados en `seedCategories()`: "fontanero" → Plomería, "trasteo" →
+  Transporte y Mudanzas…). Buscador con autocompletar que ignora tildes y
+  tolera errores ("pomeria" → Plomería). Lo que no está en el catálogo queda
+  como especialidad `pending` visible solo para quien la sugirió (máx. 10
+  por usuario). Google solo completa el
+  nombre si está vacío; la foto sí se sigue sincronizando (las URL de Google
+  vencen). La sesión lee el nombre de la base.
+- **Fases:** A) editar perfil + no pisar el nombre + avatares con iniciales +
+  oficios del catálogo con buscador;
+  A2) cola de admin para especialidades pendientes (aprobar / convertir en
+  sinónimo de una existente / descartar; limpiar las huérfanas que nadie
+  usa, porque cuentan para el tope de 10) + gestionar sinónimos + limpiar
+  catálogo (p. ej. "Estucado" vs "Estucado y pintura"; falta "Belleza" en
+  la semilla);
+  B) perfil público + links desde los nombres de los aplicantes;
+  C) botón de WhatsApp tras seleccionar (usa teléfono + autorización de A);
+  D) usar el mismo buscador de oficios al publicar un proyecto y mostrar a
+  cada contratista los proyectos de sus oficios; luego IA para mapear
+  descripciones libres ("me arreglan una gotera") a oficios.
+- **Deploy de A:** agregar `ADMIN_EMAILS` en Vercel → `migrate:prod` → push
+  → llamar `/api/init-db` como admin para sembrar los sinónimos.
+- **Cómo verificar:** editar nombre → salir y volver a entrar con Google → el
+  nombre editado se mantiene y se ve en el encabezado → abrir
+  `/contratistas/[id]` sin sesión → se ven las reseñas y no se ve el teléfono.
 
 ---
 

@@ -22,7 +22,7 @@ async function getCategories() {
         '[]'
       ) as skills
     FROM categories c
-    LEFT JOIN category_skills cs ON cs.category_id = c.id
+    LEFT JOIN category_skills cs ON cs.category_id = c.id AND cs.status = 'approved'
     WHERE c.status = 'approved'
     GROUP BY c.id, c.name, c.slug
     ORDER BY c.name ASC
