@@ -123,7 +123,7 @@ export default function Header() {
   const isLoading = status === 'loading';
 
   return (
-    <header className="bg-white/80 backdrop-blur-sm border-b border-gray-100 sticky top-0 z-10">
+    <header className="bg-white/80 backdrop-blur-sm border-b border-gray-100 sticky top-0 z-30">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="flex justify-between items-center h-14">
           <Link href="/" className="text-xl font-bold text-gray-900" aria-label="Red de Contratistas">

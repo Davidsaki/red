@@ -73,9 +73,9 @@ export default async function MyProjectsPage({ searchParams }: PageProps): Promi
           <h1 className="text-2xl font-semibold text-gray-900">Mis proyectos</h1>
           <Link
             href="/dashboard/projects/new"
-            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
+            className="shrink-0 whitespace-nowrap px-3 py-1.5 sm:px-4 sm:py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
           >
-            + Publicar proyecto
+            + Publicar<span className="hidden sm:inline"> proyecto</span>
           </Link>
         </div>
 

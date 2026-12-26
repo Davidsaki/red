@@ -123,9 +123,9 @@ export default async function DashboardPage() {
             <div className="flex items-center gap-3">
               <Link
                 href="/dashboard/projects/new"
-                className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
+                className="shrink-0 whitespace-nowrap px-3 py-1.5 sm:px-4 sm:py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
               >
-                + Publicar proyecto
+                + Publicar<span className="hidden sm:inline"> proyecto</span>
               </Link>
             </div>
           </div>
@@ -189,9 +189,9 @@ export default async function DashboardPage() {
           headerAction={
             <Link
               href="/dashboard/projects/new"
-              className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+              className="shrink-0 whitespace-nowrap px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
             >
-              + Publicar proyecto
+              + Publicar<span className="hidden sm:inline"> proyecto</span>
             </Link>
           }
         >
