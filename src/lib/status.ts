@@ -16,7 +16,7 @@ export const APPLICATION_STATUS: Record<string, StatusStyle> = {
   pending: { label: 'Pendiente', badge: 'bg-yellow-50 text-yellow-700', dot: 'bg-yellow-500' },
   accepted: { label: 'Seleccionado', badge: 'bg-green-100 text-green-700', dot: 'bg-green-500' },
   finished: { label: 'Trabajo finalizado', badge: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
-  rejected: { label: 'Rechazada', badge: 'bg-red-50 text-red-700', dot: 'bg-red-500' },
+  rejected: { label: 'No seleccionada', badge: 'bg-gray-100 text-gray-600', dot: 'bg-gray-400' },
 };
 
 const FALLBACK: StatusStyle = { label: '', badge: 'bg-gray-100 text-gray-600', dot: 'bg-gray-400' };
@@ -27,4 +27,16 @@ export function projectStatusStyle(status: string): StatusStyle {
 
 export function applicationStatusStyle(status: string): StatusStyle {
   return APPLICATION_STATUS[status] ?? { ...FALLBACK, label: status };
+}
+
+const REJECTED_REASON: Record<string, string> = {
+  cancelled: 'Proyecto cancelado',
+  closed: 'Proyecto cerrado',
+  completed: 'Se eligió a otro contratista',
+};
+
+/** Small explanation shown next to a 'rejected' application badge, from the project's status. */
+export function applicationRejectedReason(applicationStatus: string, projectStatus: string | null | undefined): string | null {
+  if (applicationStatus !== 'rejected' || !projectStatus) return null;
+  return REJECTED_REASON[projectStatus] ?? null;
 }

@@ -218,7 +218,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
             <div className="px-5 sm:px-7 py-5">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-semibold text-gray-900">
-                  Aplicaciones
+                  Postulaciones
                 </h2>
                 <span className="text-xs font-medium text-gray-400 bg-gray-100 px-2 py-0.5 rounded-md">
                   {applications.length}
@@ -292,7 +292,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               )}
 
               {applications.length === 0 ? (
-                <p className="text-sm text-gray-400 py-4 text-center">Aún no hay aplicaciones.</p>
+                <p className="text-sm text-gray-400 py-4 text-center">Aún no hay postulaciones.</p>
               ) : (
                 <div className="space-y-3">
                   {otherApplications.map((app: any) => (

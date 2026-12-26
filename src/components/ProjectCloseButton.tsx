@@ -12,7 +12,7 @@ export default function ProjectCloseButton({ projectId }: ProjectCloseButtonProp
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleClose(): Promise<void> {
-    if (!confirm('¿Estás seguro de que quieres cerrar este proyecto? Ya no aceptará nuevas aplicaciones.')) {
+    if (!confirm('¿Estás seguro de que quieres cerrar este proyecto? Ya no aceptará nuevas postulaciones.')) {
       return;
     }
 

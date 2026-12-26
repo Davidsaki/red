@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import WorkModeFields from '@/components/WorkModeFields';
 import BudgetFields, { type BudgetMode } from '@/components/BudgetFields';
+import Header from '@/components/Header';
 
 interface CategoryWithSkills {
   id: number;
@@ -288,7 +289,9 @@ export default function NewProjectPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8 px-4">
+    <div className="min-h-screen bg-gray-50">
+      <Header />
+      <div className="py-8 px-4">
       <div className="max-w-3xl mx-auto">
         <div className="bg-white rounded-lg shadow p-6">
           <div className="mb-6">
@@ -654,6 +657,7 @@ export default function NewProjectPage() {
             </div>
           </form>
         </div>
+      </div>
       </div>
     </div>
   );

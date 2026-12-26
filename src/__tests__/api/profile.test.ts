@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import crypto from 'crypto';
 import { NextRequest } from 'next/server';
 
 const { mockQuery, mockClientQuery, mockRelease } = vi.hoisted(() => ({
@@ -18,8 +19,7 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }));
 vi.mock('next-auth', () => ({ getServerSession: vi.fn() }));
 vi.mock('@/lib/rate-limit', () => ({ isRateLimited: vi.fn() }));
 vi.mock('@/lib/email', () => ({
-  getAdminEmails: vi.fn(),
-  sendAccountDeletionRequestEmail: vi.fn(),
+  sendAccountDeletionConfirmEmail: vi.fn(),
 }));
 
 import { GET, PUT } from '@/app/api/profile/route';
@@ -27,13 +27,12 @@ import { POST as deletionPOST } from '@/app/api/profile/deletion-request/route';
 import { sql, pool } from '@/lib/db';
 import { getServerSession } from 'next-auth';
 import { isRateLimited } from '@/lib/rate-limit';
-import { getAdminEmails, sendAccountDeletionRequestEmail } from '@/lib/email';
+import { sendAccountDeletionConfirmEmail } from '@/lib/email';
 
 const mockSql = sql as unknown as ReturnType<typeof vi.fn>;
 const mockSession = getServerSession as ReturnType<typeof vi.fn>;
 const mockLimited = isRateLimited as ReturnType<typeof vi.fn>;
-const mockAdmins = getAdminEmails as ReturnType<typeof vi.fn>;
-const mockSend = sendAccountDeletionRequestEmail as ReturnType<typeof vi.fn>;
+const mockSend = sendAccountDeletionConfirmEmail as ReturnType<typeof vi.fn>;
 
 function putReq(body: unknown): NextRequest {
   return new NextRequest(new URL('http://localhost:3000/api/profile'), {
@@ -349,9 +348,9 @@ describe('PUT /api/profile', () => {
 });
 
 describe('POST /api/profile/deletion-request', () => {
-  function setupUser(): void {
+  function setupUser(role: string | null = null): void {
     mockSession.mockResolvedValue({ user: { email: 'me@example.com' } });
-    mockSql.mockResolvedValue({ rows: [{ id: 4, name: 'Me', email: 'me@example.com' }] });
+    mockSql.mockResolvedValue({ rows: [{ id: 4, email: 'me@example.com', role }] });
   }
 
   it('returns 401 without session', async () => {
@@ -369,44 +368,55 @@ describe('POST /api/profile/deletion-request', () => {
   });
 
   it('returns 403 for admin accounts and sends nothing', async () => {
-    mockSession.mockResolvedValue({ user: { email: 'admin@example.com' } });
-    mockSql.mockResolvedValue({ rows: [{ id: 1, name: 'Admin', email: 'admin@example.com', role: 'admin' }] });
+    setupUser('admin');
     mockLimited.mockResolvedValue(false);
-
     const res = await deletionPOST();
-
     expect(res.status).toBe(403);
     expect(mockSend).not.toHaveBeenCalled();
   });
 
-  it('emails the admins', async () => {
+  it('returns 409 with blockers and sends nothing', async () => {
     setupUser();
     mockLimited.mockResolvedValue(false);
-    mockAdmins.mockReturnValue(['admin@example.com']);
+    mockQuery.mockImplementation(async (text: string) => {
+      if (text.includes("status = 'in_progress'")) return { rows: [{ title: 'Pintar casa' }] };
+      return { rows: [] };
+    });
+
+    const res = await deletionPOST();
+    const data = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(data.blockers).toHaveLength(1);
+    expect(data.blockers[0]).toContain('Pintar casa');
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls.some((c) => String(c[0]).includes('INSERT INTO account_deletion_tokens'))).toBe(false);
+  });
+
+  it('stores a hash of the token (not the raw token) and emails the user', async () => {
+    setupUser();
+    mockLimited.mockResolvedValue(false);
+    mockQuery.mockResolvedValue({ rows: [] });
     mockSend.mockResolvedValue(undefined);
 
     const res = await deletionPOST();
 
     expect(res.status).toBe(200);
-    expect(mockSend).toHaveBeenCalledWith(['admin@example.com'], { id: 4, name: 'Me', email: 'me@example.com' });
-  });
-
-  it('returns 500 when no admin email is configured', async () => {
-    setupUser();
-    mockLimited.mockResolvedValue(false);
-    mockAdmins.mockReturnValue([]);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    const res = await deletionPOST();
-
-    expect(res.status).toBe(500);
-    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    const [to, rawToken] = mockSend.mock.calls[0] as [string, string];
+    expect(to).toBe('me@example.com');
+    const insert = mockQuery.mock.calls.find((c) => String(c[0]).includes('INSERT INTO account_deletion_tokens'));
+    expect(insert).toBeDefined();
+    const params = insert![1] as unknown[];
+    expect(params[0]).toBe(4);
+    expect(params[1]).toBe(crypto.createHash('sha256').update(rawToken).digest('hex'));
+    expect(params).not.toContain(rawToken);
   });
 
   it('returns 500 when sending fails', async () => {
     setupUser();
     mockLimited.mockResolvedValue(false);
-    mockAdmins.mockReturnValue(['admin@example.com']);
+    mockQuery.mockResolvedValue({ rows: [] });
     mockSend.mockRejectedValue(new Error('Resend: boom'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 

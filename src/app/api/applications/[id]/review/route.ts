@@ -33,7 +33,7 @@ export async function POST(
       WHERE a.id = ${appId}
     `;
     if (appResult.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Aplicación no encontrada' }, { status: 404 });
+      return NextResponse.json({ success: false, error: 'Postulación no encontrada' }, { status: 404 });
     }
     const application = appResult.rows[0];
     if (application.employer_id !== userId) {

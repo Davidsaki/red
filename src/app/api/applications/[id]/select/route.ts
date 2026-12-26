@@ -36,7 +36,7 @@ export async function POST(
       const lookup = await client.query('SELECT project_id FROM applications WHERE id = $1', [appId]);
       if (lookup.rows.length === 0) {
         await client.query('ROLLBACK');
-        return NextResponse.json({ success: false, error: 'Aplicación no encontrada' }, { status: 404 });
+        return NextResponse.json({ success: false, error: 'Postulación no encontrada' }, { status: 404 });
       }
 
       const projectResult = await client.query(
@@ -71,7 +71,7 @@ export async function POST(
       );
       if (appResult.rows.length === 0) {
         await client.query('ROLLBACK');
-        return NextResponse.json({ success: false, error: 'Aplicación no encontrada' }, { status: 404 });
+        return NextResponse.json({ success: false, error: 'Postulación no encontrada' }, { status: 404 });
       }
       if (appResult.rows[0].freelancer_id === userId) {
         await client.query('ROLLBACK');
@@ -83,7 +83,7 @@ export async function POST(
       if (appResult.rows[0].status !== 'pending') {
         await client.query('ROLLBACK');
         return NextResponse.json(
-          { success: false, error: 'Esta aplicación ya no está pendiente' },
+          { success: false, error: 'Esta postulación ya no está pendiente' },
           { status: 409 }
         );
       }

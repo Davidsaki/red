@@ -51,7 +51,7 @@ export async function GET(
   } catch (error) {
     console.error('Error fetching project applications:', error);
     return NextResponse.json(
-      { success: false, error: 'Error al obtener aplicaciones' },
+      { success: false, error: 'Error al obtener postulaciones' },
       { status: 500 }
     );
   }

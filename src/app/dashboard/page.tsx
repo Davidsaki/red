@@ -1,4 +1,4 @@
-import { applicationStatusStyle } from '@/lib/status';
+import { applicationStatusStyle, applicationRejectedReason } from '@/lib/status';
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sql, pool } from "@/lib/db";
@@ -54,6 +54,7 @@ export default async function DashboardPage() {
     status: string;
     bid: string | null;
     budget_currency: string | null;
+    project_status: string;
     created_at: string;
   }[] = [];
   let pendingReviews: { id: number; project_id: number; project_title: string; freelancer_name: string | null }[] = [];
@@ -73,7 +74,7 @@ export default async function DashboardPage() {
       sql`SELECT COUNT(*)::int as count FROM applications WHERE freelancer_id = ${userId}`,
       sql`
         SELECT a.id, a.project_id, p.title AS project_title, a.status, a.bid,
-               p.budget_currency, a.created_at
+               p.budget_currency, p.status AS project_status, a.created_at
         FROM applications a
         JOIN projects p ON p.id = a.project_id
         WHERE a.freelancer_id = ${userId}
@@ -107,23 +108,24 @@ export default async function DashboardPage() {
         <div className="bg-white rounded-lg shadow px-5 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Avatar src={session.user?.image} name={session.user?.name} size={40} />
+              <Link
+                href="/dashboard/perfil"
+                title="Ir a mi perfil"
+                aria-label="Ir a mi perfil"
+                className="rounded-full hover:opacity-80 transition-opacity"
+              >
+                <Avatar src={session.user?.image} name={session.user?.name} size={40} />
+              </Link>
               <h1 className="text-lg font-semibold text-gray-900">
                 Bienvenido, {session.user?.name}
               </h1>
             </div>
             <div className="flex items-center gap-3">
               <Link
-                href="/dashboard/perfil"
-                className="text-sm text-gray-600 hover:text-gray-900 font-medium"
-              >
-                Editar perfil
-              </Link>
-              <Link
                 href="/dashboard/projects/new"
                 className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
               >
-                + Publicar
+                + Publicar proyecto
               </Link>
             </div>
           </div>
@@ -189,7 +191,7 @@ export default async function DashboardPage() {
               href="/dashboard/projects/new"
               className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
             >
-              + Publicar
+              + Publicar proyecto
             </Link>
           }
         >
@@ -218,10 +220,10 @@ export default async function DashboardPage() {
         </CollapsibleSection>
 
         {/* My Applications - Collapsible */}
-        <CollapsibleSection title="Mis Aplicaciones" badge={applicationCount}>
+        <CollapsibleSection title="Mis postulaciones" badge={applicationCount}>
           {applicationCount === 0 ? (
             <div className="text-center py-8">
-              <p className="text-gray-500 mb-3">No has aplicado a ningún proyecto.</p>
+              <p className="text-gray-500 mb-3">No te has postulado a ningún proyecto.</p>
               <Link
                 href="/projects"
                 className="inline-block px-4 py-2 bg-green-600 text-white text-sm rounded-md hover:bg-green-700"
@@ -233,6 +235,7 @@ export default async function DashboardPage() {
             <div className="space-y-3">
               {recentApplications.map((app) => {
                 const style = applicationStatusStyle(app.status);
+                const rejectedReason = applicationRejectedReason(app.status, app.project_status);
                 return (
                   <div key={app.id} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
                     <div className="flex items-start justify-between">
@@ -244,6 +247,7 @@ export default async function DashboardPage() {
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${style.badge}`}>
                             {style.label}
                           </span>
+                          {rejectedReason && <span className="text-xs text-gray-500">{rejectedReason}</span>}
                           <BudgetDisplay budget={app.bid} currency={app.budget_currency} emptyLabel="Sin cotización" />
                         </div>
                       </div>
@@ -256,7 +260,7 @@ export default async function DashboardPage() {
               })}
               <div className="pt-1">
                 <Link href="/dashboard/applications" className="text-sm text-blue-600 hover:text-blue-800 font-medium">
-                  Ver todas mis aplicaciones →{applicationCount > 5 ? ` (${applicationCount})` : ''}
+                  Ver todas mis postulaciones →{applicationCount > 5 ? ` (${applicationCount})` : ''}
                 </Link>
               </div>
             </div>

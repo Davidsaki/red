@@ -37,12 +37,12 @@ export default function MyProjectRow({ project }: { project: MyProjectRowData })
             {count > 0 && (
               <span
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700"
-                title={`${count} aplicación${count !== 1 ? 'es' : ''}`}
+                title={`${count} postulaci${count !== 1 ? 'ones' : 'ón'}`}
               >
                 <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
-                {count} aplicación{count !== 1 ? 'es' : ''}
+                {count} postulaci{count !== 1 ? 'ones' : 'ón'}
               </span>
             )}
           </div>

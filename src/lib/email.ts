@@ -75,7 +75,43 @@ export async function sendContractorSelectedEmail(
         <a href="${url}" style="display:inline-block;margin-top:16px;padding:12px 24px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">
           Ver proyecto
         </a>
-        <p style="margin-top:24px;color:#9ca3af;font-size:12px">Recibes este mensaje porque aplicaste a un proyecto en Red de Contratistas.</p>
+        <p style="margin-top:24px;color:#9ca3af;font-size:12px">Recibes este mensaje porque te postulaste a un proyecto en Red de Contratistas.</p>
+      </div>
+    `,
+  });
+  if (error) {
+    throw new Error(`Resend: ${error.message}`);
+  }
+}
+
+export interface ApplicationClosedEmailData {
+  email: string;
+  projectTitle: string;
+  reason: 'cancelled' | 'closed' | 'completed';
+}
+
+const APPLICATION_CLOSED_TEXT: Record<ApplicationClosedEmailData['reason'], (title: string) => string> = {
+  cancelled: (t) => `El proyecto «${t}» fue cancelado por quien lo publicó.`,
+  closed: (t) => `El proyecto «${t}» se cerró sin seleccionar contratista.`,
+  completed: (t) => `El proyecto «${t}» se completó con otro contratista.`,
+};
+
+export async function sendApplicationClosedEmail(data: ApplicationClosedEmailData): Promise<void> {
+  const url = `${BASE_URL}/projects`;
+  const title = escapeHtml(data.projectTitle);
+  const { error } = await getResend().emails.send({
+    from: FROM,
+    to: data.email,
+    subject: `Actualización sobre tu postulación a «${data.projectTitle.replace(/[\r\n]+/g, ' ')}»`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px">
+        <h2 style="color:#111827">Actualización sobre tu postulación</h2>
+        <p style="color:#6b7280">${APPLICATION_CLOSED_TEXT[data.reason](title)}</p>
+        <p style="color:#6b7280">Gracias por postularte. Hay más proyectos esperándote:</p>
+        <a href="${url}" style="display:inline-block;margin-top:16px;padding:12px 24px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">
+          Ver proyectos
+        </a>
+        <p style="margin-top:24px;color:#9ca3af;font-size:12px">Recibes este mensaje porque te postulaste a un proyecto en Red de Contratistas.</p>
       </div>
     `,
   });
@@ -95,22 +131,48 @@ export function getAdminEmails(): string[] {
   return [...new Set(emails)];
 }
 
-export async function sendAccountDeletionRequestEmail(
-  adminEmails: string[],
-  user: { id: number; name: string | null; email: string }
-): Promise<void> {
+export async function sendAccountDeletionConfirmEmail(email: string, token: string): Promise<void> {
+  const url = `${BASE_URL}/cuenta/eliminar?token=${encodeURIComponent(token)}`;
+  const { error } = await getResend().emails.send({
+    from: FROM,
+    to: email,
+    subject: 'Confirma la eliminación de tu cuenta — Red de Contratistas',
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px">
+        <h2 style="color:#111827">Confirma la eliminación de tu cuenta</h2>
+        <p style="color:#6b7280">Pediste eliminar tu cuenta en Red de Contratistas. Al confirmar:</p>
+        <ul style="color:#6b7280">
+          <li>Se borrarán tus datos personales (nombre, foto, teléfono, ubicación y oficios).</li>
+          <li>Tus proyectos abiertos se cancelarán y tus postulaciones pendientes se retirarán.</li>
+          <li>Las calificaciones se conservan como "Usuario eliminado".</li>
+          <li>Este correo quedará libre para registrarte de nuevo.</li>
+        </ul>
+        <p style="color:#6b7280">Esta acción no se puede deshacer. El enlace vence en 1 hora y solo funciona una vez.</p>
+        <a href="${url}" style="display:inline-block;margin-top:16px;padding:12px 24px;background:#dc2626;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">
+          Continuar con la eliminación
+        </a>
+        <p style="margin-top:24px;color:#9ca3af;font-size:12px">Si no fuiste tú, ignora este correo: tu cuenta seguirá igual.</p>
+      </div>
+    `,
+  });
+  if (error) {
+    throw new Error(`Resend: ${error.message}`);
+  }
+}
+
+/** Informational only: no personal data, just the id and the date. */
+export async function sendAccountDeletedAdminEmail(adminEmails: string[], userId: number, deletedAt: Date): Promise<void> {
   const { error } = await getResend().emails.send({
     from: FROM,
     to: adminEmails,
-    subject: 'Solicitud de eliminación de cuenta — Red de Contratistas',
+    subject: 'Cuenta eliminada — Red de Contratistas',
     html: `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px">
-        <h2 style="color:#111827">Solicitud de eliminación de cuenta</h2>
-        <p style="color:#6b7280">Un usuario pidió eliminar su cuenta:</p>
+        <h2 style="color:#111827">Una cuenta fue eliminada</h2>
+        <p style="color:#6b7280">Un usuario eliminó su cuenta (anonimización completada).</p>
         <ul style="color:#111827">
-          <li>ID: ${user.id}</li>
-          <li>Nombre: ${escapeHtml(user.name ?? '(sin nombre)')}</li>
-          <li>Correo: ${escapeHtml(user.email)}</li>
+          <li>ID: ${userId}</li>
+          <li>Fecha: ${escapeHtml(deletedAt.toISOString())}</li>
         </ul>
       </div>
     `,

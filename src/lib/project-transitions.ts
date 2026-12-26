@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { sql, pool } from '@/lib/db';
+import {
+  closePendingApplications,
+  notifyClosedApplications,
+  type ClosedApplicationNotice,
+} from '@/lib/application-closing';
 
 type FinishTarget = 'completed' | 'open';
 
@@ -26,6 +31,7 @@ export async function finishProjectExecution(
     }
     const userId = userResult.rows[0].id;
 
+    let notices: ClosedApplicationNotice[] = [];
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -75,7 +81,13 @@ export async function finishProjectExecution(
         [projectId, target]
       );
 
+      // Completing ends the project for good; reopening puts pending applicants back in contention.
+      if (target === 'completed') {
+        notices = await closePendingApplications(client, [projectId]);
+      }
+
       await client.query('COMMIT');
+      await notifyClosedApplications(notices);
       return NextResponse.json({ success: true, project: updated.rows[0], finishedApplication });
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);

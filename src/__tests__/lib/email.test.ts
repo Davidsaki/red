@@ -31,3 +31,31 @@ describe('sendContractorSelectedEmail', () => {
     await expect(sendContractorSelectedEmail('a@b.co', 1, 'T')).rejects.toThrow();
   });
 });
+
+import { sendApplicationClosedEmail } from '@/lib/email';
+
+describe('sendApplicationClosedEmail', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    ['cancelled', 'fue cancelado por quien lo publicó.'],
+    ['closed', 'se cerró sin seleccionar contratista.'],
+    ['completed', 'se completó con otro contratista.'],
+  ] as const)('uses the %s copy, escapes the title and links to /projects', async (reason, copy) => {
+    send.mockResolvedValue({ data: { id: 'x' }, error: null });
+    await sendApplicationClosedEmail({ email: 'a@b.co', projectTitle: '<b>Obra</b>', reason });
+    const arg = send.mock.calls[0][0];
+    expect(arg.html).toContain(`«&lt;b&gt;Obra&lt;/b&gt;» ${copy}`);
+    expect(arg.html).not.toContain('<b>Obra');
+    expect(arg.html).toContain('Gracias por postularte. Hay más proyectos esperándote:');
+    expect(arg.html).toContain('/projects"');
+    expect(arg.subject).toContain('Actualización sobre tu postulación a «');
+  });
+
+  it('throws when Resend returns an error', async () => {
+    send.mockResolvedValue({ data: null, error: { message: 'bad', name: 'x' } });
+    await expect(
+      sendApplicationClosedEmail({ email: 'a@b.co', projectTitle: 'T', reason: 'closed' })
+    ).rejects.toThrow();
+  });
+});

@@ -1,10 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
+const { mockQuery, mockRelease } = vi.hoisted(() => ({
+  mockQuery: vi.fn(),
+  mockRelease: vi.fn(),
+}));
+
 vi.mock('@/lib/db', () => ({
   sql: vi.fn(),
-  pool: { query: vi.fn() },
+  pool: { query: vi.fn(), connect: vi.fn(async () => ({ query: mockQuery, release: mockRelease })) },
 }));
+
+vi.mock('@/lib/email', () => ({ sendApplicationClosedEmail: vi.fn() }));
 
 vi.mock('@/lib/auth', () => ({
   authOptions: {},
@@ -17,8 +24,11 @@ vi.mock('next-auth', () => ({
 import { GET, PUT, PATCH, DELETE } from '@/app/api/projects/[id]/route';
 import { sql } from '@/lib/db';
 import { getServerSession } from 'next-auth';
+import { pool } from '@/lib/db';
+import { sendApplicationClosedEmail } from '@/lib/email';
 
 const mockSql = sql as unknown as ReturnType<typeof vi.fn>;
+const mockClosedEmail = sendApplicationClosedEmail as unknown as ReturnType<typeof vi.fn>;
 const mockGetServerSession = getServerSession as ReturnType<typeof vi.fn>;
 
 function createRequest(url: string, options?: RequestInit): NextRequest {
@@ -137,113 +147,198 @@ describe('PUT /api/projects/[id]', () => {
   });
 });
 
+function statements(): string[] {
+  return mockQuery.mock.calls.map((c) => String(c[0]).trim().split(/\s+/)[0]);
+}
+
+function resetTx(): void {
+  vi.resetAllMocks();
+  (pool.connect as unknown as ReturnType<typeof vi.fn>).mockImplementation(async () => ({
+    query: mockQuery,
+    release: mockRelease,
+  }));
+  mockQuery.mockResolvedValue({ rows: [] });
+}
+
 describe('PATCH /api/projects/[id]', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(resetTx);
+
+  function patch(status: string): Promise<Response> {
+    return PATCH(
+      createRequest('http://localhost:3000/api/projects/1', { method: 'PATCH', body: JSON.stringify({ status }) }),
+      mockParams
+    );
+  }
+
+  function flow(projectStatus: string, newStatus: string, closedRows: unknown[] = []): void {
+    mockGetServerSession.mockResolvedValue({ user: { email: 'owner@example.com' } });
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 1 }] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ employer_id: 1, status: projectStatus }] })
+      .mockResolvedValueOnce({ rows: [{ id: 1, status: newStatus }] }) // UPDATE projects
+      .mockResolvedValueOnce({ rows: closedRows }); // close pending applications
+  }
+
+  const closedRow = { email: 'free@example.com', name: 'Ana', project_id: 1, title: 'Obra', status: 'cancelled' };
 
   it('changes project status', async () => {
-    mockGetServerSession.mockResolvedValue({ user: { email: 'owner@example.com' } });
-    mockSql
-      .mockResolvedValueOnce({ rows: [{ id: 1 }] })
-      .mockResolvedValueOnce({ rows: [{ employer_id: 1, status: 'open' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 1, status: 'closed' }] });
-
-    const request = createRequest('http://localhost:3000/api/projects/1', {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'closed' }),
-    });
-    const response = await PATCH(request, mockParams);
+    flow('open', 'closed');
+    const response = await patch('closed');
     const data = await response.json();
 
     expect(response.status).toBe(200);
     expect(data.success).toBe(true);
+    expect(statements()).toEqual(['BEGIN', 'SELECT', 'UPDATE', 'WITH', 'COMMIT']);
+    expect(String(mockQuery.mock.calls[1][0])).toContain('FOR UPDATE');
+    expect(String(mockQuery.mock.calls[2][0])).toContain("status <> 'in_progress'");
+    expect(mockRelease).toHaveBeenCalled();
+  });
+
+  it('cancelling closes pending applications and notifies after COMMIT', async () => {
+    flow('open', 'cancelled', [closedRow]);
+    mockQuery.mockReset();
+    mockSql.mockReset();
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 1 }] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ employer_id: 1, status: 'open' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 1, status: 'cancelled' }] })
+      .mockResolvedValueOnce({ rows: [closedRow] })
+      .mockImplementationOnce(async () => {
+        expect(mockClosedEmail).not.toHaveBeenCalled(); // COMMIT happens before any email
+        return { rows: [] };
+      });
+    mockClosedEmail.mockResolvedValue(undefined);
+
+    const response = await patch('cancelled');
+
+    expect(response.status).toBe(200);
+    expect(statements()).toContain('COMMIT');
+    expect(mockClosedEmail).toHaveBeenCalledTimes(1); // and only after the COMMIT callback ran
+    expect(mockClosedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'free@example.com', projectTitle: 'Obra', reason: 'cancelled' })
+    );
+  });
+
+  it('does not notify and rolls back when the closing step fails', async () => {
+    flow('open', 'closed');
+    mockQuery.mockReset();
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ employer_id: 1, status: 'open' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 1, status: 'closed' }] })
+      .mockRejectedValueOnce(new Error('db down'))
+      .mockResolvedValue({ rows: [] });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await patch('closed');
+
+    expect(response.status).toBe(500);
+    expect(statements()).toContain('ROLLBACK');
+    expect(statements()).not.toContain('COMMIT');
+    expect(mockClosedEmail).not.toHaveBeenCalled();
+    expect(mockRelease).toHaveBeenCalled();
+  });
+
+  it('still succeeds when the notification email fails', async () => {
+    flow('open', 'cancelled', [closedRow]);
+    mockClosedEmail.mockRejectedValue(new Error('resend down'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await patch('cancelled');
+
+    expect(response.status).toBe(200);
+    expect(statements()).toContain('COMMIT');
+  });
+
+  it('returns 409 for an in-progress project without touching applications', async () => {
+    flow('in_progress', 'closed');
+    const response = await patch('closed');
+
+    expect(response.status).toBe(409);
+    expect(statements()).toEqual(['BEGIN', 'SELECT', 'ROLLBACK']);
+    expect(mockClosedEmail).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 for a non-owner', async () => {
+    flow('open', 'closed');
+    mockSql.mockReset();
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 2 }] });
+    const response = await patch('closed');
+
+    expect(response.status).toBe(403);
+    expect(statements()).toContain('ROLLBACK');
   });
 
   it('returns 400 with invalid status', async () => {
     mockGetServerSession.mockResolvedValue({ user: { email: 'owner@example.com' } });
-    mockSql
-      .mockResolvedValueOnce({ rows: [{ id: 1 }] })
-      .mockResolvedValueOnce({ rows: [{ employer_id: 1, status: 'open' }] });
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 1 }] });
 
-    const request = createRequest('http://localhost:3000/api/projects/1', {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'invalid' }),
-    });
-    const response = await PATCH(request, mockParams);
+    const response = await patch('invalid');
 
     expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
   });
 
   it('returns 401 without session', async () => {
     mockGetServerSession.mockResolvedValue(null);
-
-    const request = createRequest('http://localhost:3000/api/projects/1', {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'closed' }),
-    });
-    const response = await PATCH(request, mockParams);
-
-    expect(response.status).toBe(401);
+    expect((await patch('closed')).status).toBe(401);
   });
 });
 
 describe('DELETE /api/projects/[id]', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(resetTx);
 
-  it('deletes project as owner', async () => {
+  function del(): Promise<Response> {
+    return DELETE(createRequest('http://localhost:3000/api/projects/1', { method: 'DELETE' }), mockParams);
+  }
+
+  function flow(project: Record<string, unknown>, pendingRows: unknown[] = []): void {
     mockGetServerSession.mockResolvedValue({ user: { email: 'owner@example.com' } });
-    mockSql
-      .mockResolvedValueOnce({ rows: [{ id: 1 }] })
-      .mockResolvedValueOnce({ rows: [{ employer_id: 1, status: 'open' }] })
-      .mockResolvedValueOnce({ rows: [] }) // delete applications
-      .mockResolvedValueOnce({ rows: [] }); // delete project
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 1 }] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [project] })
+      .mockResolvedValueOnce({ rows: pendingRows }); // pending applicants
+  }
 
-    const request = createRequest('http://localhost:3000/api/projects/1', {
-      method: 'DELETE',
-    });
-    const response = await DELETE(request, mockParams);
+  it('deletes project as owner and notifies pending applicants as cancelled', async () => {
+    flow({ employer_id: 1, status: 'open' }, [{ email: 'free@example.com', name: 'Ana', title: 'Obra' }]);
+    mockClosedEmail.mockResolvedValue(undefined);
+
+    const response = await del();
     const data = await response.json();
 
     expect(response.status).toBe(200);
     expect(data.success).toBe(true);
+    expect(statements()).toEqual(['BEGIN', 'SELECT', 'SELECT', 'DELETE', 'DELETE', 'COMMIT']);
+    expect(mockClosedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'free@example.com', projectTitle: 'Obra', reason: 'cancelled' })
+    );
   });
 
   it('returns 409 when the project has finished applications', async () => {
-    mockGetServerSession.mockResolvedValue({ user: { email: 'owner@example.com' } });
-    mockSql
-      .mockResolvedValueOnce({ rows: [{ id: 1 }] })
-      .mockResolvedValueOnce({ rows: [{ employer_id: 1, status: 'completed', has_finished: true }] });
-
-    const request = createRequest('http://localhost:3000/api/projects/1', { method: 'DELETE' });
-    const response = await DELETE(request, mockParams);
+    flow({ employer_id: 1, status: 'completed', has_finished: true });
+    const response = await del();
     const data = await response.json();
 
     expect(response.status).toBe(409);
     expect(data.error).toContain('contrataciones finalizadas');
-    expect(mockSql).toHaveBeenCalledTimes(2);
+    expect(statements()).toEqual(['BEGIN', 'SELECT', 'ROLLBACK']);
+    expect(mockClosedEmail).not.toHaveBeenCalled();
   });
 
   it('returns 401 without session', async () => {
     mockGetServerSession.mockResolvedValue(null);
-
-    const request = createRequest('http://localhost:3000/api/projects/1', {
-      method: 'DELETE',
-    });
-    const response = await DELETE(request, mockParams);
-
-    expect(response.status).toBe(401);
+    expect((await del()).status).toBe(401);
   });
 
   it('returns 403 when not owner', async () => {
-    mockGetServerSession.mockResolvedValue({ user: { email: 'other@example.com' } });
-    mockSql
-      .mockResolvedValueOnce({ rows: [{ id: 2 }] })
-      .mockResolvedValueOnce({ rows: [{ employer_id: 1, status: 'open' }] });
-
-    const request = createRequest('http://localhost:3000/api/projects/1', {
-      method: 'DELETE',
-    });
-    const response = await DELETE(request, mockParams);
-
-    expect(response.status).toBe(403);
+    flow({ employer_id: 1, status: 'open' });
+    mockSql.mockReset();
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 2 }] });
+    expect((await del()).status).toBe(403);
+    expect(statements()).not.toContain('COMMIT');
   });
 });

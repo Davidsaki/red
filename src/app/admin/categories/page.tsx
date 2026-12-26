@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { sql, pool } from '@/lib/db';
 import Link from 'next/link';
 import AdminCategoryActions from '@/components/AdminCategoryActions';
+import Header from '@/components/Header';
 
 export default async function AdminCategoriesPage() {
   const session = await getSession();
@@ -90,7 +91,9 @@ export default async function AdminCategoriesPage() {
   }));
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8 px-4">
+    <div className="min-h-screen bg-gray-50">
+      <Header />
+      <div className="py-8 px-4">
       <div className="max-w-5xl mx-auto">
         <div className="mb-6 flex items-center justify-between">
           <div>
@@ -101,7 +104,7 @@ export default async function AdminCategoriesPage() {
             href="/dashboard"
             className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
           >
-            Volver al Dashboard
+            Volver al inicio
           </Link>
         </div>
 
@@ -111,6 +114,7 @@ export default async function AdminCategoriesPage() {
             approvedCategories={approvedCategories}
           />
         </div>
+      </div>
       </div>
     </div>
   );

@@ -13,17 +13,18 @@ vi.mock('@/lib/db', () => ({
 
 vi.mock('@/lib/auth', () => ({ authOptions: {} }));
 vi.mock('next-auth', () => ({ getServerSession: vi.fn() }));
-vi.mock('@/lib/email', () => ({ sendContractorSelectedEmail: vi.fn() }));
+vi.mock('@/lib/email', () => ({ sendContractorSelectedEmail: vi.fn(), sendApplicationClosedEmail: vi.fn() }));
 
 import { POST as select } from '@/app/api/applications/[id]/select/route';
 import { POST as complete } from '@/app/api/projects/[id]/complete/route';
 import { POST as reopen } from '@/app/api/projects/[id]/reopen/route';
 import { sql } from '@/lib/db';
 import { getServerSession } from 'next-auth';
-import { sendContractorSelectedEmail } from '@/lib/email';
+import { sendContractorSelectedEmail, sendApplicationClosedEmail } from '@/lib/email';
 
 const mockSql = sql as unknown as ReturnType<typeof vi.fn>;
 const mockSession = getServerSession as ReturnType<typeof vi.fn>;
+const mockClosedEmail = sendApplicationClosedEmail as unknown as ReturnType<typeof vi.fn>;
 const mockEmail = sendContractorSelectedEmail as ReturnType<typeof vi.fn>;
 
 const params = { params: Promise.resolve({ id: '1' }) };
@@ -192,6 +193,30 @@ describe.each([
 
     expect(res.status).toBe(200);
     expect((await res.json()).finishedApplication).toBeNull();
+  });
+
+  it(target === 'completed' ? 'closes pending applications and notifies them as completed' : 'does NOT close pending applications on reopen', async () => {
+    asOwner();
+    flow({ employer_id: 1, status: 'in_progress' });
+    mockQuery.mockResolvedValueOnce({
+      rows: [{ email: 'p@example.com', name: 'Pía', project_id: 1, title: 'Obra', status: 'completed' }],
+    });
+    mockClosedEmail.mockResolvedValue(undefined);
+
+    const res = await handler(req(), params);
+
+    expect(res.status).toBe(200);
+    const closing = mockQuery.mock.calls.some((c) => String(c[0]).includes("SET status = 'rejected'"));
+    if (target === 'completed') {
+      expect(closing).toBe(true);
+      expect(statements().indexOf('COMMIT')).toBeGreaterThan(-1);
+      expect(mockClosedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'p@example.com', reason: 'completed' })
+      );
+    } else {
+      expect(closing).toBe(false);
+      expect(mockClosedEmail).not.toHaveBeenCalled();
+    }
   });
 
   it('returns 403 for a non-owner', async () => {

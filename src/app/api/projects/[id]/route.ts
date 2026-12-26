@@ -2,7 +2,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { sql } from '@/lib/db';
+import { sql, pool } from '@/lib/db';
+import {
+  closePendingApplications,
+  getPendingApplicantNotices,
+  notifyClosedApplications,
+  type ClosedApplicationNotice,
+} from '@/lib/application-closing';
 import { projectSchema, normalizeLocation } from '@/lib/validations';
 import { z } from 'zod';
 
@@ -159,17 +165,6 @@ export async function PATCH(
     }
     const userId = userResult.rows[0].id;
 
-    const projectResult = await sql`SELECT employer_id, status FROM projects WHERE id = ${projectId}`;
-    if (projectResult.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Proyecto no encontrado' }, { status: 404 });
-    }
-    if (projectResult.rows[0].employer_id !== userId) {
-      return NextResponse.json({ success: false, error: 'No tienes permiso para modificar este proyecto' }, { status: 403 });
-    }
-    if (projectResult.rows[0].status === 'in_progress') {
-      return NextResponse.json({ success: false, error: 'Un proyecto en ejecución debe completarse o reabrirse antes de cambiar su estado' }, { status: 409 });
-    }
-
     const body = await request.json();
     const validation = statusSchema.safeParse(body);
     if (!validation.success) {
@@ -179,18 +174,55 @@ export async function PATCH(
       );
     }
 
-    const result = await sql`
-      UPDATE projects SET
-        status = ${validation.data.status},
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ${projectId} AND status <> 'in_progress'
-      RETURNING *
-    `;
-    if (result.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Un proyecto en ejecución debe completarse o reabrirse antes de cambiar su estado' }, { status: 409 });
+    const IN_PROGRESS_ERROR = 'Un proyecto en ejecución debe completarse o reabrirse antes de cambiar su estado';
+    let updatedProject: unknown;
+    let notices: ClosedApplicationNotice[] = [];
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const projectResult = await client.query(
+        'SELECT employer_id, status FROM projects WHERE id = $1 FOR UPDATE',
+        [projectId]
+      );
+      if (projectResult.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'Proyecto no encontrado' }, { status: 404 });
+      }
+      if (projectResult.rows[0].employer_id !== userId) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'No tienes permiso para modificar este proyecto' }, { status: 403 });
+      }
+      if (projectResult.rows[0].status === 'in_progress') {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: IN_PROGRESS_ERROR }, { status: 409 });
+      }
+
+      const result = await client.query(
+        `UPDATE projects SET status = $2, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND status <> 'in_progress'
+         RETURNING *`,
+        [projectId, validation.data.status]
+      );
+      if (result.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: IN_PROGRESS_ERROR }, { status: 409 });
+      }
+
+      notices = await closePendingApplications(client, [projectId]);
+      await client.query('COMMIT');
+      updatedProject = result.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
     }
 
-    return NextResponse.json({ success: true, project: result.rows[0] });
+    await notifyClosedApplications(notices);
+
+    return NextResponse.json({ success: true, project: updatedProject });
   } catch (error) {
     console.error('Error updating project status:', error);
     return NextResponse.json(
@@ -229,30 +261,49 @@ export async function DELETE(
     }
     const userId = userResult.rows[0].id;
 
-    const projectResult = await sql`
-      SELECT employer_id, status,
-        EXISTS (
-          SELECT 1 FROM applications WHERE project_id = ${projectId} AND status = 'finished'
-        ) AS has_finished
-      FROM projects WHERE id = ${projectId}
-    `;
-    if (projectResult.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Proyecto no encontrado' }, { status: 404 });
-    }
-    if (projectResult.rows[0].employer_id !== userId) {
-      return NextResponse.json({ success: false, error: 'No tienes permiso para eliminar este proyecto' }, { status: 403 });
-    }
-    if (projectResult.rows[0].status === 'in_progress') {
-      return NextResponse.json({ success: false, error: 'No puedes eliminar un proyecto en ejecución; complétalo o reábrelo primero' }, { status: 409 });
+    let notices: ClosedApplicationNotice[] = [];
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const projectResult = await client.query(
+        `SELECT employer_id, status,
+           EXISTS (
+             SELECT 1 FROM applications WHERE project_id = $1 AND status = 'finished'
+           ) AS has_finished
+         FROM projects WHERE id = $1 FOR UPDATE`,
+        [projectId]
+      );
+      if (projectResult.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'Proyecto no encontrado' }, { status: 404 });
+      }
+      if (projectResult.rows[0].employer_id !== userId) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'No tienes permiso para eliminar este proyecto' }, { status: 403 });
+      }
+      if (projectResult.rows[0].status === 'in_progress') {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'No puedes eliminar un proyecto en ejecución; complétalo o reábrelo primero' }, { status: 409 });
+      }
+      if (projectResult.rows[0].has_finished) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'Este proyecto tiene contrataciones finalizadas y no se puede eliminar; puedes cerrarlo.' }, { status: 409 });
+      }
+
+      // Pending applicants lose their application with the project: tell them it was cancelled.
+      notices = await getPendingApplicantNotices(client, projectId);
+      await client.query('DELETE FROM applications WHERE project_id = $1', [projectId]);
+      await client.query('DELETE FROM projects WHERE id = $1', [projectId]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
     }
 
-    if (projectResult.rows[0].has_finished) {
-      return NextResponse.json({ success: false, error: 'Este proyecto tiene contrataciones finalizadas y no se puede eliminar; puedes cerrarlo.' }, { status: 409 });
-    }
-
-    // Delete associated applications first, then the project
-    await sql`DELETE FROM applications WHERE project_id = ${projectId}`;
-    await sql`DELETE FROM projects WHERE id = ${projectId}`;
+    await notifyClosedApplications(notices);
 
     return NextResponse.json({ success: true, message: 'Proyecto eliminado exitosamente' });
   } catch (error) {

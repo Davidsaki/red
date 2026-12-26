@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { sql } from '@/lib/db';
+import { sql, pool } from '@/lib/db';
 import { isRateLimited } from '@/lib/rate-limit';
-import { getAdminEmails, sendAccountDeletionRequestEmail } from '@/lib/email';
+import { sendAccountDeletionConfirmEmail } from '@/lib/email';
+import {
+  DELETION_TOKEN_TTL_MINUTES,
+  generateDeletionToken,
+  getDeletionBlockers,
+  hashDeletionToken,
+} from '@/lib/account-deletion';
 
 export async function POST(): Promise<NextResponse> {
   try {
@@ -12,11 +18,11 @@ export async function POST(): Promise<NextResponse> {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userResult = await sql`SELECT id, name, email, role FROM users WHERE email = ${session.user.email}`;
+    const userResult = await sql`SELECT id, email, role FROM users WHERE email = ${session.user.email} AND deleted_at IS NULL`;
     if (userResult.rows.length === 0) {
       return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 });
     }
-    const user = userResult.rows[0] as { id: number; name: string | null; email: string; role: string | null };
+    const user = userResult.rows[0] as { id: number; email: string; role: string | null };
 
     // Admin accounts can't be removed through the self-service flow: losing the
     // last admin would lock everyone out of the admin panel.
@@ -34,21 +40,26 @@ export async function POST(): Promise<NextResponse> {
       );
     }
 
-    const admins = getAdminEmails();
-    if (admins.length === 0) {
-      console.error('Deletion request: no admin email configured (ADMIN_EMAILS / ADMIN_EMAIL)');
+    const blockers = await getDeletionBlockers(pool, user.id);
+    if (blockers.length > 0) {
       return NextResponse.json(
-        { success: false, error: 'No pudimos enviar tu solicitud. Intenta de nuevo más tarde.' },
-        { status: 500 }
+        { success: false, error: 'No puedes eliminar tu cuenta todavía.', blockers },
+        { status: 409 }
       );
     }
 
+    const token = generateDeletionToken();
     try {
-      await sendAccountDeletionRequestEmail(admins, { id: user.id, name: user.name, email: user.email });
+      await pool.query(
+        `INSERT INTO account_deletion_tokens (user_id, token_hash, expires_at)
+         VALUES ($1, $2, NOW() + ($3 || ' minutes')::interval)`,
+        [user.id, hashDeletionToken(token), String(DELETION_TOKEN_TTL_MINUTES)]
+      );
+      await sendAccountDeletionConfirmEmail(user.email, token);
     } catch (error) {
-      console.error('Deletion request: failed to send email:', error);
+      console.error('Deletion request: failed to create token or send email:', error);
       return NextResponse.json(
-        { success: false, error: 'No pudimos enviar tu solicitud. Intenta de nuevo más tarde.' },
+        { success: false, error: 'No pudimos enviar el correo de confirmación. Intenta de nuevo más tarde.' },
         { status: 500 }
       );
     }

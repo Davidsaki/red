@@ -33,8 +33,8 @@ Archivo de notas vivas. Se actualiza en cada sesión de trabajo.
 - [ ] **Pasada mobile-first:** revisar todos los flujos en pantalla de celular.
 
 ### 3. Negociación de precio
-- [ ] **Presupuesto opcional ("Por cotizar") — acordado dic 2026, siguiente
-      fase después del perfil:** al publicar se elige "Tengo un valor
+- [x] **Presupuesto opcional ("Por cotizar") — hecho dic 2026, commit
+      b72689b (junto con /dashboard/projects "Mis proyectos"):** al publicar se elige "Tengo un valor
       estimado" o "Prefiero recibir cotizaciones" (por defecto). Sin monto
       se muestra "Por cotizar" en listados y detalle; al aplicar, el campo de
       oferta se llama "Tu cotización" (opcional, sugerir explicar en la
@@ -224,8 +224,10 @@ Flujo base que debe funcionar sin fricción antes de cualquier otra cosa:
 - **Deploy de A:** agregar `ADMIN_EMAILS` en Vercel → `migrate:prod` → push
   → llamar `/api/init-db` como admin para sembrar los sinónimos.
   (Hecho dic 2026, commit 8cbd65c.)
-- **Eliminación de cuenta autoservicio (acordado dic 2026; va después del
-  presupuesto opcional, antes del lanzamiento):** reemplaza el "aviso al
+- **Eliminación de cuenta autoservicio (hecho dic 2026, junto con el cierre
+  automático de postulaciones pendientes al terminar un proyecto + aviso por
+  correo, encabezado con menú de cuenta y "postulación" en vez de
+  "aplicación"):** reemplaza el "aviso al
   admin" actual, que exigía borrar a mano en la BD y no tenía pantalla en el
   admin. Flujo: "Eliminar mi cuenta" → correo con link de un solo uso (1 h,
   consumo atómico como el magic link) → confirmar → se anonimiza y se cierra
@@ -294,13 +296,22 @@ No requiere modelo pesado — embeddings con pgvector (extensión de Postgres).
 ### Infraestructura
 - [ ] Configurar rama `staging` con dominio `staging.reddecontratistas.com`
 - [ ] Base de datos separada para staging vs producción en Vercel
-- [ ] Agregar `ADMIN_EMAILS` en Vercel env vars (producción y staging)
+- [x] Agregar `ADMIN_EMAILS` en Vercel env vars (producción, dic 2026; falta staging cuando exista)
 - [ ] Agregar `INIT_DB_SECRET` en Vercel y correr `/api/init-db` en staging
 
 ---
 
 ## Features Futuras (sin prioridad aún)
 
+- [ ] **App instalable desde el navegador (PWA) + notificaciones push**
+      (idea dic 2026): sin Play Store ni App Store. Manifest + íconos +
+      service worker → "Agregar a la pantalla de inicio" en Android y en
+      iPhone (iOS 16.4+, push solo si se instala). Push vía Web Push (VAPID,
+      gratis) para: alguien aplicó a tu proyecto, te seleccionaron, proyecto
+      nuevo de tus oficios en tu zona (usa `user_categories` + municipio del
+      perfil). Candidato natural a diferenciador premium: alertas
+      instantáneas de proyectos nuevos para el plan pago, resumen diario por
+      correo para el gratis. Hacerlo después de la pasada mobile-first.
 - [ ] Notificaciones en tiempo real (WebSockets o Server-Sent Events)
 - [x] Magic links — login sin contraseña vía Resend (sep 2026)
 - [ ] Subida de archivos — avatares de usuario e imágenes de proyectos

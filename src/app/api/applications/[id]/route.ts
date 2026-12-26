@@ -42,7 +42,7 @@ export async function GET(
     `;
 
     if (result.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Aplicación no encontrada' }, { status: 404 });
+      return NextResponse.json({ success: false, error: 'Postulación no encontrada' }, { status: 404 });
     }
 
     const app = result.rows[0];
@@ -54,7 +54,7 @@ export async function GET(
     return NextResponse.json({ success: true, application: app });
   } catch (error) {
     console.error('Error fetching application:', error);
-    return NextResponse.json({ success: false, error: 'Error al obtener aplicación' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Error al obtener postulación' }, { status: 500 });
   }
 }
 
@@ -84,13 +84,13 @@ export async function PUT(
     // Verify ownership
     const appResult = await sql`SELECT freelancer_id, status FROM applications WHERE id = ${appId}`;
     if (appResult.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Aplicación no encontrada' }, { status: 404 });
+      return NextResponse.json({ success: false, error: 'Postulación no encontrada' }, { status: 404 });
     }
     if (appResult.rows[0].freelancer_id !== userId) {
-      return NextResponse.json({ success: false, error: 'No tienes permiso para editar esta aplicación' }, { status: 403 });
+      return NextResponse.json({ success: false, error: 'No tienes permiso para editar esta postulación' }, { status: 403 });
     }
     if (appResult.rows[0].status !== 'pending') {
-      return NextResponse.json({ success: false, error: 'Solo puedes editar una aplicación mientras está pendiente' }, { status: 409 });
+      return NextResponse.json({ success: false, error: 'Solo puedes editar una postulación mientras está pendiente' }, { status: 409 });
     }
 
     const body = await request.json();
@@ -111,13 +111,13 @@ export async function PUT(
       RETURNING *
     `;
     if (result.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Solo puedes editar una aplicación mientras está pendiente' }, { status: 409 });
+      return NextResponse.json({ success: false, error: 'Solo puedes editar una postulación mientras está pendiente' }, { status: 409 });
     }
 
     return NextResponse.json({ success: true, application: result.rows[0] });
   } catch (error) {
     console.error('Error updating application:', error);
-    return NextResponse.json({ success: false, error: 'Error al actualizar aplicación' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Error al actualizar postulación' }, { status: 500 });
   }
 }
 
@@ -147,23 +147,23 @@ export async function DELETE(
     // Verify ownership
     const appResult = await sql`SELECT freelancer_id, status FROM applications WHERE id = ${appId}`;
     if (appResult.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Aplicación no encontrada' }, { status: 404 });
+      return NextResponse.json({ success: false, error: 'Postulación no encontrada' }, { status: 404 });
     }
     if (appResult.rows[0].freelancer_id !== userId) {
-      return NextResponse.json({ success: false, error: 'No tienes permiso para eliminar esta aplicación' }, { status: 403 });
+      return NextResponse.json({ success: false, error: 'No tienes permiso para eliminar esta postulación' }, { status: 403 });
     }
     if (appResult.rows[0].status !== 'pending') {
-      return NextResponse.json({ success: false, error: 'Solo puedes eliminar una aplicación mientras está pendiente' }, { status: 409 });
+      return NextResponse.json({ success: false, error: 'Solo puedes eliminar una postulación mientras está pendiente' }, { status: 409 });
     }
 
     const deleted = await sql`DELETE FROM applications WHERE id = ${appId} AND status = 'pending' RETURNING id`;
     if (deleted.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Solo puedes eliminar una aplicación mientras está pendiente' }, { status: 409 });
+      return NextResponse.json({ success: false, error: 'Solo puedes eliminar una postulación mientras está pendiente' }, { status: 409 });
     }
 
-    return NextResponse.json({ success: true, message: 'Aplicación eliminada exitosamente' });
+    return NextResponse.json({ success: true, message: 'Postulación eliminada exitosamente' });
   } catch (error) {
     console.error('Error deleting application:', error);
-    return NextResponse.json({ success: false, error: 'Error al eliminar aplicación' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Error al eliminar postulación' }, { status: 500 });
   }
 }

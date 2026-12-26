@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
+const { mockQuery, mockRelease } = vi.hoisted(() => ({ mockQuery: vi.fn(), mockRelease: vi.fn() }));
+
 vi.mock('@/lib/db', () => ({
   sql: vi.fn(),
-  pool: { query: vi.fn() },
+  pool: { query: vi.fn(), connect: vi.fn(async () => ({ query: mockQuery, release: mockRelease })) },
 }));
+vi.mock('@/lib/email', () => ({ sendApplicationClosedEmail: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ authOptions: {} }));
 vi.mock('next-auth', () => ({ getServerSession: vi.fn() }));
 
@@ -79,12 +82,17 @@ describe('non-pending applications are immutable', () => {
 });
 
 describe('projects in execution', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockQuery.mockResolvedValue({ rows: [] });
+  });
 
+  // The ownership/status lookup now happens inside the transaction (BEGIN, SELECT ... FOR UPDATE).
   function ownerWithStatus(status: string): void {
     mockSession.mockResolvedValue({ user: { email: 'owner@example.com' } });
-    mockSql
-      .mockResolvedValueOnce({ rows: [{ id: 1 }] })
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 1 }] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ employer_id: 1, status }] });
   }
 
@@ -93,7 +101,7 @@ describe('projects in execution', () => {
     const res = await PATCH(createRequest({ method: 'PATCH', body: JSON.stringify({ status: 'closed' }) }), params);
 
     expect(res.status).toBe(409);
-    expect(mockSql).toHaveBeenCalledTimes(2);
+    expect(mockQuery.mock.calls.map((c) => String(c[0]).trim().split(/\s+/)[0])).toEqual(['BEGIN', 'SELECT', 'ROLLBACK']);
   });
 
   it('DELETE returns 409 when in_progress and deletes nothing', async () => {
@@ -101,19 +109,21 @@ describe('projects in execution', () => {
     const res = await DELETE_PROJECT(createRequest({ method: 'DELETE' }), params);
 
     expect(res.status).toBe(409);
-    expect(mockSql).toHaveBeenCalledTimes(2);
+    expect(mockQuery.mock.calls.some((c) => String(c[0]).includes('DELETE'))).toBe(false);
   });
 
   it('PATCH returns 409 when a contractor is selected between the check and the update', async () => {
     ownerWithStatus('open');
-    mockSql.mockResolvedValueOnce({ rows: [] });
+    mockQuery.mockResolvedValueOnce({ rows: [] }); // UPDATE ... AND status <> 'in_progress' matches nothing
     const res = await PATCH(createRequest({ method: 'PATCH', body: JSON.stringify({ status: 'closed' }) }), params);
 
     expect(res.status).toBe(409);
+    expect(mockQuery.mock.calls.some((c) => String(c[0]).trim() === 'COMMIT')).toBe(false);
   });
 
   it('PATCH cannot set completed', async () => {
-    ownerWithStatus('open');
+    mockSession.mockResolvedValue({ user: { email: 'owner@example.com' } });
+    mockSql.mockResolvedValueOnce({ rows: [{ id: 1 }] });
     const res = await PATCH(createRequest({ method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }), params);
 
     expect(res.status).toBe(400);

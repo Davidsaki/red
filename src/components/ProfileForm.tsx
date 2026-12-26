@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import Avatar from '@/components/Avatar';
 import Modal from '@/components/Modal';
+import { DELETION_EFFECTS } from '@/lib/account-deletion-copy';
 import MunicipalityCombobox, { type LocationValue } from '@/components/MunicipalityCombobox';
 import OficiosPicker, { type OficiosSelection } from '@/components/OficiosPicker';
 import {
@@ -75,6 +76,7 @@ export default function ProfileForm({ profile, taxonomy, isAdmin }: ProfileFormP
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteSent, setDeleteSent] = useState(false);
+  const [deleteBlockers, setDeleteBlockers] = useState<string[]>([]);
 
   async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
@@ -158,17 +160,19 @@ export default function ProfileForm({ profile, taxonomy, isAdmin }: ProfileFormP
   async function handleDeletionRequest(): Promise<void> {
     setDeleting(true);
     setDeleteError(null);
+    setDeleteBlockers([]);
     try {
       const res = await fetch('/api/profile/deletion-request', { method: 'POST' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        setDeleteError(data.error || 'No pudimos enviar tu solicitud. Intenta de nuevo más tarde.');
+        setDeleteError(data.error || 'No pudimos enviar el correo de confirmación. Intenta de nuevo más tarde.');
+        if (res.status === 409 && Array.isArray(data.blockers)) setDeleteBlockers(data.blockers);
         return;
       }
       setDeleteSent(true);
       setDeleteOpen(false);
     } catch {
-      setDeleteError('No pudimos enviar tu solicitud. Intenta de nuevo más tarde.');
+      setDeleteError('No pudimos enviar el correo de confirmación. Intenta de nuevo más tarde.');
     } finally {
       setDeleting(false);
     }
@@ -345,7 +349,9 @@ export default function ProfileForm({ profile, taxonomy, isAdmin }: ProfileFormP
               Las cuentas de administrador no se pueden eliminar desde aquí.
             </p>
           ) : deleteSent ? (
-            <p className="text-sm text-green-700">Recibimos tu solicitud; te contactaremos por correo.</p>
+            <p className="text-sm text-green-700">
+              Te enviamos un correo a {profile.email} para confirmar. El enlace vence en 1 hora.
+            </p>
           ) : (
             <button
               type="button"
@@ -355,18 +361,30 @@ export default function ProfileForm({ profile, taxonomy, isAdmin }: ProfileFormP
               }}
               className="px-4 py-2 text-sm font-medium text-red-600 border border-red-200 rounded-md hover:bg-red-50 transition-colors"
             >
-              Solicitar eliminación de cuenta
+              Eliminar mi cuenta
             </button>
           )}
         </div>
       </section>
 
-      <Modal isOpen={deleteOpen} onClose={() => setDeleteOpen(false)} title="Solicitar eliminación de cuenta">
+      <Modal isOpen={deleteOpen} onClose={() => setDeleteOpen(false)} title="Eliminar mi cuenta">
         <p className="text-sm text-gray-600">
-          Enviaremos tu solicitud al equipo de RED y te contactaremos por correo para confirmar la eliminación de tu
-          cuenta y tus datos.
+          Te enviaremos un correo con un enlace para confirmar. Al confirmar, esto es lo que pasará y no se puede
+          deshacer:
         </p>
+        <ul className="mt-3 list-disc pl-5 space-y-1 text-sm text-gray-700">
+          {DELETION_EFFECTS.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
         {deleteError && <p className="mt-3 text-sm text-red-600">{deleteError}</p>}
+        {deleteBlockers.length > 0 && (
+          <ul className="mt-1 list-disc pl-5 space-y-1 text-sm text-red-600">
+            {deleteBlockers.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        )}
         <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
@@ -381,7 +399,7 @@ export default function ProfileForm({ profile, taxonomy, isAdmin }: ProfileFormP
             onClick={handleDeletionRequest}
             className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700 disabled:opacity-50"
           >
-            {deleting ? 'Enviando...' : 'Enviar solicitud'}
+            {deleting ? 'Enviando...' : 'Enviarme el correo de confirmación'}
           </button>
         </div>
       </Modal>

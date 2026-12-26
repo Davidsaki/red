@@ -1,5 +1,5 @@
 ﻿// src/lib/auth.ts
-import { NextAuthOptions, getServerSession } from "next-auth";
+import { NextAuthOptions, Session, getServerSession } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
@@ -153,6 +153,12 @@ export const authOptions: NextAuthOptions = {
             session.user.role = result.rows[0].role;
             session.user.name = result.rows[0].name;
             session.user.image = result.rows[0].image;
+          } else {
+            // The account no longer exists (e.g. anonymized from another device, which
+            // frees its email). Strip all account data and flag the session so the client
+            // signs out; getSession() treats it as no session at all.
+            session.user = { id: '' };
+            session.stale = true;
           }
         } catch (error) {
           console.error('Error fetching user from database:', error);
@@ -165,4 +171,8 @@ export const authOptions: NextAuthOptions = {
 };
 
 // Helper function to get session in Server Components
-export const getSession = () => getServerSession(authOptions);
+// A stale session (JWT whose account was deleted) counts as signed out.
+export async function getSession(): Promise<Session | null> {
+  const session = await getServerSession(authOptions);
+  return session?.stale ? null : session;
+}

@@ -10,7 +10,7 @@ import Modal from './Modal';
 import ProjectExecutionActions, { type FinishedApplication } from './ProjectExecutionActions';
 import ReviewModal from './ReviewModal';
 import StarsDisplay from './StarsDisplay';
-import { applicationStatusStyle } from '@/lib/status';
+import { applicationStatusStyle, applicationRejectedReason } from '@/lib/status';
 import { parseBudget } from '@/lib/budget';
 
 interface UserApplication {
@@ -120,7 +120,7 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
 
   async function deleteApp(): Promise<void> {
     if (!userApplication) return;
-    if (!confirm('¿Eliminar tu aplicación a este proyecto?')) return;
+    if (!confirm('¿Eliminar tu postulación a este proyecto?')) return;
     setIsDeletingApp(true);
     try {
       const res = await fetch(`/api/applications/${userApplication.id}`, { method: 'DELETE' });
@@ -131,7 +131,7 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
       }
       router.refresh();
     } catch {
-      alert('Error al eliminar aplicación');
+      alert('Error al eliminar postulación');
     } finally {
       setIsDeletingApp(false);
     }
@@ -146,7 +146,7 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
             onClick={() => setShowApply(true)}
             className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all"
           >
-            Aplicar a este Proyecto
+            Postularme a este proyecto
           </button>
         </div>
       )}
@@ -162,11 +162,16 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <span className="text-sm font-medium text-green-700">Tu aplicación</span>
+                <span className="text-sm font-medium text-green-700">Tu postulación</span>
               </div>
-              <span className={`text-xs font-medium px-2 py-0.5 rounded-md ${applicationStatusStyle(userApplication.status).badge}`}>
-                {applicationStatusStyle(userApplication.status).label}
-              </span>
+              <div className="flex items-center gap-2">
+                {applicationRejectedReason(userApplication.status, project.status) && (
+                  <span className="text-xs text-gray-500">{applicationRejectedReason(userApplication.status, project.status)}</span>
+                )}
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-md ${applicationStatusStyle(userApplication.status).badge}`}>
+                  {applicationStatusStyle(userApplication.status).label}
+                </span>
+              </div>
             </div>
 
             {userApplication.status === 'accepted' && (
@@ -226,7 +231,7 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
       {/* Not authenticated */}
       {!isAuthenticated && project.status === 'open' && (
         <div className="pt-5 border-t border-gray-100">
-          <p className="text-sm text-gray-500 mb-3">Inicia sesión para aplicar.</p>
+          <p className="text-sm text-gray-500 mb-3">Inicia sesión para postularte.</p>
           <a
             href="/login"
             className="inline-block px-5 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 transition-colors"
@@ -286,7 +291,7 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
       />
 
       {/* Edit application modal */}
-      <Modal isOpen={showEditApp} onClose={() => setShowEditApp(false)} title="Editar Aplicación">
+      <Modal isOpen={showEditApp} onClose={() => setShowEditApp(false)} title="Editar postulación">
         <div className="space-y-4">
           {editError && (
             <div className="p-3 bg-red-50 border border-red-100 rounded-xl">

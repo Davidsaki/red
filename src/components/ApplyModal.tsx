@@ -84,13 +84,13 @@ export default function ApplyModal({
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(typeof data.error === 'string' ? data.error : 'Error al enviar aplicación');
+        throw new Error(typeof data.error === 'string' ? data.error : 'Error al enviar postulación');
       }
 
       setSuccess(true);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al enviar aplicación');
+      setError(err instanceof Error ? err.message : 'Error al enviar postulación');
     } finally {
       setIsSubmitting(false);
     }
@@ -107,7 +107,7 @@ export default function ApplyModal({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Aplicar al Proyecto">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Postularme al proyecto">
       {success ? (
         <div className="text-center py-6">
           <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-3">
@@ -115,7 +115,7 @@ export default function ApplyModal({
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-1">Aplicación Enviada</h3>
+          <h3 className="text-lg font-semibold text-gray-900 mb-1">Postulación enviada</h3>
           <p className="text-sm text-gray-500 mb-4">Tu propuesta fue enviada exitosamente.</p>
           <button
             type="button"
@@ -220,7 +220,7 @@ export default function ApplyModal({
                 disabled={isSubmitting || proposal.length < 20}
                 className="flex-1 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors"
               >
-                {isSubmitting ? 'Enviando...' : 'Enviar Aplicación'}
+                {isSubmitting ? 'Enviando...' : 'Enviar postulación'}
               </button>
               <button
                 type="button"

@@ -1,15 +1,23 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import Header from '@/components/Header';
+import AccountDeletedNotice from '@/components/AccountDeletedNotice';
 import { getSession } from '@/lib/auth';
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ cuenta?: string }>;
+}) {
+  const { cuenta } = await searchParams;
   const session = await getSession();
   if (session) redirect('/dashboard');
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
       <Header />
+
+      {cuenta === 'eliminada' && <AccountDeletedNotice />}
 
       {/* Hero Section */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">

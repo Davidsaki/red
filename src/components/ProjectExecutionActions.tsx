@@ -25,7 +25,7 @@ const COPY: Record<Action, { title: string; body: string; confirm: string; loadi
   },
   reopen: {
     title: 'Reabrir para buscar otro contratista',
-    body: 'La participación del contratista actual terminará (su aplicación quedará como Trabajo finalizado y no podrá ser seleccionado de nuevo en este proyecto). El proyecto volverá a estar Abierto y las demás aplicaciones seguirán disponibles para seleccionar.',
+    body: 'La participación del contratista actual terminará (su postulación quedará como Trabajo finalizado y no podrá ser seleccionado de nuevo en este proyecto). El proyecto volverá a estar Abierto y las demás postulaciones seguirán disponibles para seleccionar.',
     confirm: 'Reabrir proyecto',
     loading: 'Reabriendo...',
   },

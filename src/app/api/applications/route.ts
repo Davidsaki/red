@@ -45,13 +45,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
     if (projectResult.rows[0].status !== 'open') {
       return NextResponse.json(
-        { success: false, error: 'Este proyecto no está abierto para aplicaciones' },
+        { success: false, error: 'Este proyecto no está abierto para postulaciones' },
         { status: 400 }
       );
     }
     if (projectResult.rows[0].employer_id === userId) {
       return NextResponse.json(
-        { success: false, error: 'No puedes aplicar a tu propio proyecto' },
+        { success: false, error: 'No puedes postularte a tu propio proyecto' },
         { status: 403 }
       );
     }
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     `;
     if (existingApp.rows.length > 0) {
       return NextResponse.json(
-        { success: false, error: 'Ya has aplicado a este proyecto' },
+        { success: false, error: 'Ya te postulaste a este proyecto' },
         { status: 409 }
       );
     }
@@ -75,12 +75,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({
       success: true,
       application: result.rows[0],
-      message: 'Aplicación enviada exitosamente',
+      message: 'Postulación enviada exitosamente',
     });
   } catch (error) {
     console.error('Error creating application:', error);
     return NextResponse.json(
-      { success: false, error: 'Error al crear aplicación' },
+      { success: false, error: 'Error al crear postulación' },
       { status: 500 }
     );
   }
@@ -121,7 +121,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } catch (error) {
     console.error('Error fetching applications:', error);
     return NextResponse.json(
-      { success: false, error: 'Error al obtener aplicaciones' },
+      { success: false, error: 'Error al obtener postulaciones' },
       { status: 500 }
     );
   }

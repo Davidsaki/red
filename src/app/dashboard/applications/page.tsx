@@ -3,8 +3,9 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { applicationStatusStyle } from '@/lib/status';
+import { applicationStatusStyle, applicationRejectedReason } from '@/lib/status';
 import StarsDisplay from '@/components/StarsDisplay';
+import Header from '@/components/Header';
 import { parseBudget } from '@/lib/budget';
 
 interface Application {
@@ -59,13 +60,16 @@ function timeAgo(dateStr: string): string {
 
 export default function ApplicationsPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-gray-50/80 flex items-center justify-center">
-        <p className="text-sm text-gray-400">Cargando...</p>
-      </div>
-    }>
-      <ApplicationsContent />
-    </Suspense>
+    <div className="min-h-screen bg-gray-50/80">
+      <Header />
+      <Suspense fallback={
+        <div className="min-h-[calc(100vh-3.5rem)] bg-gray-50/80 flex items-center justify-center">
+          <p className="text-sm text-gray-400">Cargando...</p>
+        </div>
+      }>
+        <ApplicationsContent />
+      </Suspense>
+    </div>
   );
 }
 
@@ -198,7 +202,7 @@ function ApplicationsContent() {
   }
 
   async function handleDelete(appId: number): Promise<void> {
-    if (!confirm('¿Eliminar esta aplicación?')) return;
+    if (!confirm('¿Eliminar esta postulación?')) return;
     try {
       const res = await fetch(`/api/applications/${appId}`, { method: 'DELETE' });
       if (!res.ok) { const d = await res.json(); alert(typeof d.error === 'string' ? d.error : 'Error'); return; }
@@ -208,7 +212,7 @@ function ApplicationsContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50/80 flex items-center justify-center">
+      <div className="min-h-[calc(100vh-3.5rem)] bg-gray-50/80 flex items-center justify-center">
         <p className="text-sm text-gray-400">Cargando...</p>
       </div>
     );
@@ -218,21 +222,21 @@ function ApplicationsContent() {
   if (projectId) {
     if (submitSuccess) {
       return (
-        <div className="min-h-screen bg-gray-50/80 flex items-center justify-center px-4">
+        <div className="min-h-[calc(100vh-3.5rem)] bg-gray-50/80 flex items-center justify-center px-4">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-sm w-full text-center">
             <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-3">
               <svg className="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h1 className="text-lg font-semibold text-gray-900 mb-1">Aplicación Enviada</h1>
+            <h1 className="text-lg font-semibold text-gray-900 mb-1">Postulación enviada</h1>
             <p className="text-sm text-gray-500 mb-5">Tu propuesta fue enviada exitosamente.</p>
             <div className="flex flex-col sm:flex-row gap-2 justify-center">
               <Link href={`/projects/${projectId}`} className="px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-xl transition-colors">
                 Volver al Proyecto
               </Link>
               <Link href="/dashboard/applications" className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">
-                Mis Aplicaciones
+                Mis postulaciones
               </Link>
             </div>
           </div>
@@ -241,7 +245,7 @@ function ApplicationsContent() {
     }
 
     return (
-      <div className="min-h-screen bg-gray-50/80 py-6 px-4">
+      <div className="min-h-[calc(100vh-3.5rem)] bg-gray-50/80 py-6 px-4">
         <div className="max-w-lg mx-auto">
           <Link href={`/projects/${projectId}`} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-4 transition-colors">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -251,7 +255,7 @@ function ApplicationsContent() {
           </Link>
 
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-7">
-            <h1 className="text-xl font-semibold text-gray-900 mb-4">Aplicar al Proyecto</h1>
+            <h1 className="text-xl font-semibold text-gray-900 mb-4">Postularme al proyecto</h1>
 
             {projectInfo && (
               <div className="mb-5 p-3.5 bg-gray-50 rounded-xl">
@@ -327,7 +331,7 @@ function ApplicationsContent() {
                   disabled={isSubmitting || proposal.length < 20}
                   className="flex-1 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors"
                 >
-                  {isSubmitting ? 'Enviando...' : 'Enviar Aplicación'}
+                  {isSubmitting ? 'Enviando...' : 'Enviar postulación'}
                 </button>
                 <button
                   type="button"
@@ -346,18 +350,18 @@ function ApplicationsContent() {
 
   // ── LIST MODE ──
   return (
-    <div className="min-h-screen bg-gray-50/80 py-6 px-4">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-gray-50/80 py-6 px-4">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center justify-between mb-5">
-          <h1 className="text-xl font-semibold text-gray-900">Mis Aplicaciones</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Mis postulaciones</h1>
           <Link href="/dashboard" className="text-sm text-gray-500 hover:text-gray-700 transition-colors">
-            ← Dashboard
+            ← Inicio
           </Link>
         </div>
 
         {applications.length === 0 ? (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
-            <p className="text-sm text-gray-400 mb-3">No has aplicado a ningún proyecto aún.</p>
+            <p className="text-sm text-gray-400 mb-3">No te has postulado a ningún proyecto aún.</p>
             <Link href="/projects" className="inline-block px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-xl transition-colors">
               Buscar Proyectos
             </Link>
@@ -407,6 +411,9 @@ function ApplicationsContent() {
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium ${applicationStatusStyle(app.status).badge}`}>
                             {applicationStatusStyle(app.status).label}
                           </span>
+                          {applicationRejectedReason(app.status, app.project_status) && (
+                            <span className="text-xs text-gray-500">{applicationRejectedReason(app.status, app.project_status)}</span>
+                          )}
                           <span className="text-xs text-gray-400">{timeAgo(app.created_at)}</span>
                         </div>
                       </div>
