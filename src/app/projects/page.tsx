@@ -7,6 +7,7 @@ import Header from '@/components/Header';
 import { Suspense } from 'react';
 import { WORK_MODES } from '@/lib/validations';
 import { getDepartment, getMunicipality } from '@/lib/colombia';
+import { getSession } from '@/lib/auth';
 
 interface ProjectsPageProps {
   searchParams: Promise<{ [key: string]: string | undefined }>;
@@ -111,9 +112,10 @@ async function getProjects(params: { [key: string]: string | undefined }) {
 
 export default async function ProjectsPage({ searchParams }: ProjectsPageProps) {
   const params = await searchParams;
-  const [categories, { projects, totalCount, totalPages, currentPage }] = await Promise.all([
+  const [categories, { projects, totalCount, totalPages, currentPage }, session] = await Promise.all([
     getCategories(),
     getProjects(params),
+    getSession(),
   ]);
 
   return (
@@ -149,7 +151,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {projects.map((project: any) => (
-                  <ProjectCard key={project.id} project={project} />
+                  <ProjectCard key={project.id} project={project} currentUserId={session?.user?.id ? Number(session.user.id) : null} />
                 ))}
               </div>
             )}

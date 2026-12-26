@@ -173,7 +173,7 @@ export default async function DashboardPage() {
               Ver todos →
             </Link>
           </div>
-          <ProjectCarousel projects={latestProjects} />
+          <ProjectCarousel projects={latestProjects} currentUserId={userId} />
         </div>
 
         {/* Discover / Search */}

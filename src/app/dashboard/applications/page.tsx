@@ -309,7 +309,7 @@ function ApplicationsContent() {
                     id="bidInputPage"
                     value={bidDisplay}
                     onChange={handleBidChange}
-                    placeholder={hasBudget ? undefined : '300.000'}
+                    placeholder={hasBudget ? undefined : 'Escribe cuánto cobrarías'}
                     disabled={hasBudget && !customBid}
                     className={`w-full pl-8 pr-14 py-2.5 border border-gray-200 rounded-xl text-sm transition-all ${
                       customBid || !hasBudget ? 'bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent' : 'bg-gray-50 text-gray-500 cursor-not-allowed'
@@ -321,7 +321,7 @@ function ApplicationsContent() {
                   <p className="mt-1 text-xs text-gray-400">Oferta igual al presupuesto del proyecto</p>
                 )}
                 {!hasBudget && (
-                  <p className="mt-1 text-xs text-gray-400">Si el valor depende de materiales u otros factores, explícalo en tu propuesta.</p>
+                  <p className="mt-1 text-xs text-gray-400">El cliente no puso presupuesto: este es el valor que cobrarías tú. Si depende de materiales u otros factores, explícalo en tu propuesta.</p>
                 )}
               </div>
 

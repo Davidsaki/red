@@ -143,7 +143,7 @@ export async function sendAccountDeletionConfirmEmail(email: string, token: stri
         <p style="color:#6b7280">Pediste eliminar tu cuenta en Red de Contratistas. Al confirmar:</p>
         <ul style="color:#6b7280">
           <li>Se borrarán tus datos personales (nombre, foto, teléfono, ubicación y oficios).</li>
-          <li>Tus proyectos abiertos se cancelarán y tus postulaciones pendientes se retirarán.</li>
+          <li>Tus proyectos abiertos se cancelarán y tus postulaciones en evaluación se retirarán.</li>
           <li>Las calificaciones se conservan como "Usuario eliminado".</li>
           <li>Este correo quedará libre para registrarte de nuevo.</li>
         </ul>
@@ -174,6 +174,33 @@ export async function sendAccountDeletedAdminEmail(adminEmails: string[], userId
           <li>ID: ${userId}</li>
           <li>Fecha: ${escapeHtml(deletedAt.toISOString())}</li>
         </ul>
+      </div>
+    `,
+  });
+  if (error) {
+    throw new Error(`Resend: ${error.message}`);
+  }
+}
+
+export async function sendGuestApplicationConfirmEmail(
+  email: string,
+  token: string,
+  projectTitle: string
+): Promise<void> {
+  const url = `${BASE_URL}/postulacion/confirmar?token=${encodeURIComponent(token)}`;
+  const { error } = await getResend().emails.send({
+    from: FROM,
+    to: email,
+    subject: `Confirma tu postulación a «${projectTitle.replace(/[\r\n]+/g, ' ')}» — Red de Contratistas`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px">
+        <h2 style="color:#111827">Confirma tu postulación</h2>
+        <p style="color:#6b7280">Te postulaste al proyecto <strong>${escapeHtml(projectTitle)}</strong>.</p>
+        <p style="color:#6b7280">Confirma tu correo para enviar tu postulación. Si no tienes cuenta, se creará con este correo. El enlace vence en 24 horas.</p>
+        <a href="${url}" style="display:inline-block;margin-top:16px;padding:12px 24px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">
+          Confirmar postulación
+        </a>
+        <p style="margin-top:24px;color:#9ca3af;font-size:12px">Si no fuiste tú, puedes ignorar este mensaje.</p>
       </div>
     `,
   });

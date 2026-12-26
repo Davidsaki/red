@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import ApplyModal from './ApplyModal';
+import ApplyModal, { type ApplyExternalResult } from './ApplyModal';
 import EditProjectModal from './EditProjectModal';
 import ProjectCloseButton from './ProjectCloseButton';
 import ProjectDeleteButton from './ProjectDeleteButton';
@@ -12,6 +12,7 @@ import ReviewModal from './ReviewModal';
 import StarsDisplay from './StarsDisplay';
 import { applicationStatusStyle, applicationRejectedReason } from '@/lib/status';
 import { parseBudget } from '@/lib/budget';
+import { clearApplyDraft, readApplyDraft } from '@/lib/apply-draft';
 
 interface UserApplication {
   id: number;
@@ -42,6 +43,8 @@ interface ProjectActionsProps {
   isAuthenticated: boolean;
   hasApplied: boolean;
   userApplication?: UserApplication | null;
+  /** `?postular=1`: open the apply form on load (or submit a saved draft after login). */
+  openApplyOnLoad?: boolean;
 }
 
 function formatCOP(value: number): string {
@@ -64,13 +67,72 @@ function formatCOPInput(value: number | string): string {
   return new Intl.NumberFormat('es-CO').format(num);
 }
 
-export default function ProjectActions({ project, isOwner, hasFinishedApplications, isAuthenticated, hasApplied, userApplication }: ProjectActionsProps) {
+export default function ProjectActions({ project, isOwner, hasFinishedApplications, isAuthenticated, hasApplied, userApplication, openApplyOnLoad = false }: ProjectActionsProps) {
   const router = useRouter();
   const [showApply, setShowApply] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showEditApp, setShowEditApp] = useState(false);
   const [isDeletingApp, setIsDeletingApp] = useState(false);
   const [reviewTarget, setReviewTarget] = useState<FinishedApplication | null>(null);
+  const [draftResult, setDraftResult] = useState<ApplyExternalResult | null>(null);
+  const draftHandled = useRef(false);
+
+  // Restores an application drafted before logging in (Google / password) and submits it once.
+  // Without a draft, `?postular=1` (e.g. the "Sé el primero en postularte" chip) just opens the form.
+  useEffect(() => {
+    if (draftHandled.current) return;
+    const canApply = !isOwner && !hasApplied && project.status === 'open';
+    const draft = isAuthenticated ? readApplyDraft(project.id) : null;
+
+    if (!draft) {
+      if (!openApplyOnLoad) return;
+      draftHandled.current = true;
+      // Drop the param so a reload or closing the modal doesn't reopen it.
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('postular');
+        window.history.replaceState(window.history.state, '', url.toString());
+      } catch {
+        // ignore
+      }
+      if (canApply) setShowApply(true);
+      return;
+    }
+
+    draftHandled.current = true;
+    clearApplyDraft();
+
+    if (!canApply) return;
+
+    void (async () => {
+      let result: ApplyExternalResult;
+      try {
+        const res = await fetch('/api/applications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project_id: project.id,
+            proposal: draft.proposal,
+            bid: draft.bid ?? undefined,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          result = { type: 'success' };
+        } else {
+          result = {
+            type: 'error',
+            message: typeof data.error === 'string' ? data.error : 'No pudimos enviar tu postulación. Inténtalo de nuevo.',
+          };
+        }
+      } catch {
+        result = { type: 'error', message: 'No pudimos enviar tu postulación. Inténtalo de nuevo.' };
+      }
+      setDraftResult(result);
+      setShowApply(true);
+      if (result.type === 'success') router.refresh();
+    })();
+  }, [isAuthenticated, isOwner, hasApplied, openApplyOnLoad, project.id, project.status, router]);
 
   // Edit application state
   const [editProposal, setEditProposal] = useState(userApplication?.proposal || '');
@@ -231,13 +293,13 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
       {/* Not authenticated */}
       {!isAuthenticated && project.status === 'open' && (
         <div className="pt-5 border-t border-gray-100">
-          <p className="text-sm text-gray-500 mb-3">Inicia sesión para postularte.</p>
-          <a
-            href="/login"
-            className="inline-block px-5 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 transition-colors"
+          <button
+            type="button"
+            onClick={() => setShowApply(true)}
+            className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all"
           >
-            Iniciar Sesión
-          </a>
+            Postularme a este proyecto
+          </button>
         </div>
       )}
 
@@ -282,6 +344,9 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
         projectTitle={project.title}
         projectBudget={parseBudget(project.budget)}
         projectCurrency={project.budget_currency || 'COP'}
+        projectDescription={project.description}
+        guest={!isAuthenticated}
+        externalResult={draftResult}
       />
 
       <EditProjectModal
@@ -328,14 +393,14 @@ export default function ProjectActions({ project, isOwner, hasFinishedApplicatio
                 inputMode="numeric"
                 value={editBidDisplay}
                 onChange={handleEditBidChange}
-                placeholder="300.000"
+                placeholder="Escribe cuánto cobrarías"
                 className="w-full pl-8 pr-14 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
               />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">COP</span>
             </div>
             {parseBudget(project.budget) === null && (
               <p className="mt-1 text-xs text-gray-400">
-                Si el valor depende de materiales u otros factores, explícalo en tu propuesta.
+                El cliente no puso presupuesto: este es el valor que cobrarías tú. Si depende de materiales u otros factores, explícalo en tu propuesta.
               </p>
             )}
           </div>

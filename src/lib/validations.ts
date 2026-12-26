@@ -89,3 +89,14 @@ export const categorySuggestionSchema = z.object({
 });
 
 export type CategorySuggestionData = z.infer<typeof categorySuggestionSchema>;
+
+// Guest application (no account yet): same fields as an application plus identity.
+// Email is trimmed only, like register/magic-link/login, so it matches users.email lookups.
+export const guestApplicationSchema = applicationSchema.extend({
+  name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(100, 'El nombre es demasiado largo'),
+  // Lowercased so "Ana@X.com" and "ana@x.com" map to the same account (Google returns lowercase).
+  email: z.string().trim().toLowerCase().max(255, 'El correo es demasiado largo').pipe(z.email('Email inválido')),
+  cfToken: z.string().max(4096).optional(),
+});
+
+export type GuestApplicationFormData = z.infer<typeof guestApplicationSchema>;

@@ -97,7 +97,7 @@ export async function PUT(
     const validation = updateSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
-        { success: false, error: validation.error.format() },
+        { success: false, error: validation.error.issues[0].message },
         { status: 400 }
       );
     }

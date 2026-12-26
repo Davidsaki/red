@@ -11,13 +11,34 @@ import RatingSummary from '@/components/RatingSummary';
 import StarsDisplay from '@/components/StarsDisplay';
 import FinishedEngagementReview from '@/components/FinishedEngagementReview';
 import { getContractorRatings } from '@/lib/reviews';
-import { projectStatusStyle, applicationStatusStyle } from '@/lib/status';
+import { projectStatusStyle, applicationStatusStyle, applicationCountLabel } from '@/lib/status';
 import { formatLocation } from '@/lib/colombia';
+import { isGuestApplicationOutcome, type GuestApplicationOutcome } from '@/lib/guest-applications';
 import { WORK_MODE_LABELS, type WorkMode } from '@/lib/validations';
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ postulacion?: string | string[]; postular?: string | string[] }>;
 }
+
+const POSTULACION_BANNERS: Record<GuestApplicationOutcome, { text: string; style: string }> = {
+  sent: {
+    text: '¡Listo! Tu correo quedó confirmado y tu postulación fue enviada.',
+    style: 'bg-green-50 border-green-100 text-green-700',
+  },
+  project_closed: {
+    text: 'Tu cuenta quedó creada, pero este proyecto ya no recibe postulaciones.',
+    style: 'bg-amber-50 border-amber-100 text-amber-800',
+  },
+  own_project: {
+    text: 'Este proyecto es tuyo, no puedes postularte.',
+    style: 'bg-amber-50 border-amber-100 text-amber-800',
+  },
+  already_applied: {
+    text: 'Ya te habías postulado a este proyecto.',
+    style: 'bg-blue-50 border-blue-100 text-blue-700',
+  },
+};
 
 function timeAgo(dateStr: string): string {
   const now = new Date();
@@ -34,8 +55,10 @@ function timeAgo(dateStr: string): string {
   return 'ahora mismo';
 }
 
-export default async function ProjectDetailPage({ params }: ProjectDetailPageProps) {
+export default async function ProjectDetailPage({ params, searchParams }: ProjectDetailPageProps) {
   const { id } = await params;
+  const { postulacion, postular } = await searchParams;
+  const banner = typeof postulacion === 'string' && isGuestApplicationOutcome(postulacion) ? POSTULACION_BANNERS[postulacion] : null;
   const projectId = parseInt(id, 10);
 
   if (isNaN(projectId)) {
@@ -43,7 +66,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   }
 
   const result = await sql`
-    SELECT p.*, u.name as employer_name, u.email as employer_email, u.image as employer_image
+    SELECT p.*, u.name as employer_name, u.email as employer_email, u.image as employer_image,
+           (SELECT COUNT(*)::int FROM applications a WHERE a.project_id = p.id) AS application_count
     FROM projects p
     JOIN users u ON p.employer_id = u.id
     WHERE p.id = ${projectId}
@@ -120,11 +144,17 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           Proyectos
         </Link>
 
+        {banner && (
+          <div className={`mb-5 p-3.5 border rounded-xl text-sm ${banner.style}`} role="status">
+            {banner.text}
+          </div>
+        )}
+
         {/* Main card */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="p-5 sm:p-7">
             {/* Status + Time */}
-            <div className="flex items-center gap-3 mb-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4">
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium ${status.badge}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
                 {status.label}
@@ -132,6 +162,18 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               <span className="text-xs text-gray-400">
                 {timeAgo(project.created_at)}
               </span>
+              {/* Public count only — other applicants' proposals (with contact data) stay private. */}
+              {Number(project.application_count) > 0 ? (
+                <span className="text-xs font-medium text-blue-700">
+                  · {applicationCountLabel(Number(project.application_count))}
+                </span>
+              ) : (
+                project.status === 'open' && (
+                  <span className="text-xs font-medium text-blue-700">
+                    · {isOwner ? 'Aún sin postulaciones' : 'Sé el primero en postularte'}
+                  </span>
+                )
+              )}
             </div>
 
             {/* Title */}
@@ -208,6 +250,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               isAuthenticated={isAuthenticated}
               hasApplied={hasApplied}
               userApplication={userApplication}
+              openApplyOnLoad={postular === '1'}
             />
           </div>
         </div>

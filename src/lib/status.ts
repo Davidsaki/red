@@ -13,11 +13,17 @@ export const PROJECT_STATUS: Record<string, StatusStyle> = {
 };
 
 export const APPLICATION_STATUS: Record<string, StatusStyle> = {
-  pending: { label: 'Pendiente', badge: 'bg-yellow-50 text-yellow-700', dot: 'bg-yellow-500' },
-  accepted: { label: 'Seleccionado', badge: 'bg-green-100 text-green-700', dot: 'bg-green-500' },
+  // "Pendiente" in yellow read as "something is missing on my side"; nothing is — the owner decides.
+  pending: { label: 'En evaluación', badge: 'bg-sky-50 text-sky-700', dot: 'bg-sky-500' },
+  accepted: { label: 'Seleccionada', badge: 'bg-green-100 text-green-700', dot: 'bg-green-500' },
   finished: { label: 'Trabajo finalizado', badge: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
   rejected: { label: 'No seleccionada', badge: 'bg-gray-100 text-gray-600', dot: 'bg-gray-400' },
 };
+
+/** "1 postulación" / "3 postulaciones". Public: only the count is shown, never other applicants' proposals. */
+export function applicationCountLabel(count: number): string {
+  return `${count} postulaci${count === 1 ? 'ón' : 'ones'}`;
+}
 
 const FALLBACK: StatusStyle = { label: '', badge: 'bg-gray-100 text-gray-600', dot: 'bg-gray-400' };
 

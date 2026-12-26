@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { useState, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { safeCallbackUrl } from '@/lib/callback-url';
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 
 const loginSchema = z.object({
@@ -36,6 +37,7 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const urlError = searchParams.get('error');
   const verified = searchParams.get('verified');
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
 
   const [mode, setMode] = useState<'password' | 'magic'>('password');
   const [authError, setAuthError] = useState('');
@@ -68,7 +70,7 @@ function LoginContent() {
         setAuthError('Email o contraseña incorrectos.');
       }
     } else {
-      router.push('/dashboard');
+      router.push(callbackUrl);
     }
   }
 
@@ -109,7 +111,7 @@ function LoginContent() {
 
         {/* Google OAuth */}
         <button
-          onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
+          onClick={() => signIn('google', { callbackUrl })}
           className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">

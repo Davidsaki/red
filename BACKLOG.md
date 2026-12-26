@@ -293,6 +293,15 @@ No requiere modelo pesado — embeddings con pgvector (extensión de Postgres).
 - `postcss` — interna de Next.js, esperar que Next.js lo resuelva
 - `uuid` — interna de next-auth v4, el fix bajaría a v3 (inaceptable)
 
+### Postular sin cuenta (dic 2026) — seguimiento
+- [ ] Correos con mayúsculas: `register` y el login no pasan el correo a minúsculas (solo
+  el flujo de postular sin cuenta lo hace). Revisar en prod si hay cuentas duplicadas que
+  solo difieren en mayúsculas (`GROUP BY LOWER(email) HAVING COUNT(*) > 1`) y normalizar.
+- [ ] Limpieza periódica de `guest_applications` vencidas o usadas (hoy solo se acumulan).
+- [ ] Límite de 10 postulaciones del plan gratis: no lo aplica ninguna ruta todavía.
+- [ ] Al hacer "avisar al dueño de cada postulación nueva", enviar también al contratista
+  un correo de "tu postulación fue enviada".
+
 ### Infraestructura
 - [ ] Configurar rama `staging` con dominio `staging.reddecontratistas.com`
 - [ ] Base de datos separada para staging vs producción en Vercel

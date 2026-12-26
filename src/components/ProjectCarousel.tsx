@@ -15,13 +15,15 @@ interface Project {
   employer_name?: string;
   status: string;
   application_count?: number;
+  employer_id?: number | null;
 }
 
 interface ProjectCarouselProps {
   projects: Project[];
+  currentUserId?: number | null;
 }
 
-export default function ProjectCarousel({ projects }: ProjectCarouselProps) {
+export default function ProjectCarousel({ projects, currentUserId }: ProjectCarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -127,7 +129,7 @@ export default function ProjectCarousel({ projects }: ProjectCarouselProps) {
       >
         {projects.map((project) => (
           <div key={project.id} className="w-80 shrink-0 snap-start">
-            <ProjectCard project={project} />
+            <ProjectCard project={project} currentUserId={currentUserId} />
           </div>
         ))}
       </div>
